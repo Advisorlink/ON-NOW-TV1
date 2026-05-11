@@ -53,8 +53,10 @@ export default function CastShelf({ type, imdbId }) {
                 className="vesper-shelf flex overflow-x-auto"
                 style={{
                     gap: 'clamp(14px, 1.1vw, 24px)',
-                    paddingBottom: 10,
-                    paddingTop: 6,
+                    paddingTop: 16,
+                    paddingBottom: 18,
+                    paddingLeft: 4,
+                    paddingRight: 'clamp(40px, 4.2vw, 80px)',
                 }}
             >
                 {cast.map((c) => (

@@ -102,32 +102,6 @@ export default function HeroBillboard({ heroes }) {
             />
 
             <div className="absolute inset-0 flex items-end">
-                {/* STATIC wordmark — lives OUTSIDE the per-slide
-                    `key={hero.id}` block so it doesn't re-fade
-                    when the carousel rotates backdrops.  Pinned to
-                    the top-left of the hero with a brand-feel
-                    drop-shadow. */}
-                <img
-                    src={Host.publicAsset('/brand/onnowtv-wordmark.png')}
-                    alt="ON NOW TV V2"
-                    className="vesper-hero-wordmark"
-                    onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                    }}
-                    style={{
-                        position: 'absolute',
-                        top: 'clamp(24px, 2.4vw, 36px)',
-                        left: 'clamp(96px, 6.8vw, 140px)',
-                        height: 32,
-                        width: 'auto',
-                        objectFit: 'contain',
-                        objectPosition: 'left center',
-                        zIndex: 12,
-                        filter:
-                            'drop-shadow(0 4px 16px rgba(93,200,255,0.35))',
-                    }}
-                />
-
                 <div
                     key={hero.id}
                     className="relative z-10 max-w-[58vw] vesper-fade-up"

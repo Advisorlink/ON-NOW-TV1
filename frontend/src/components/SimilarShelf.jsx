@@ -80,7 +80,10 @@ export default function SimilarShelf({ type, imdbId }) {
                 className="vesper-shelf flex overflow-x-auto"
                 style={{
                     gap: 'clamp(12px, 1vw, 18px)',
-                    paddingBottom: 8,
+                    paddingTop: 14,
+                    paddingBottom: 14,
+                    paddingLeft: 4,
+                    paddingRight: 'clamp(40px, 4.2vw, 80px)',
                     scrollSnapType: 'x mandatory',
                 }}
             >

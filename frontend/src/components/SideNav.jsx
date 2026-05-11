@@ -108,11 +108,10 @@ export default function SideNav() {
 
                 <div
                     aria-hidden={!expanded}
-                    className="absolute inset-0 flex items-center transition-opacity duration-200"
+                    className="absolute inset-0 flex items-center justify-center transition-opacity duration-200"
                     style={{
                         opacity: expanded ? 1 : 0,
                         pointerEvents: expanded ? 'auto' : 'none',
-                        paddingLeft: 12,
                     }}
                 >
                     <img
@@ -125,7 +124,6 @@ export default function SideNav() {
                             height: 36,
                             width: 'auto',
                             objectFit: 'contain',
-                            objectPosition: 'left center',
                             filter:
                                 'drop-shadow(0 4px 16px rgba(93,200,255,0.35))',
                         }}
