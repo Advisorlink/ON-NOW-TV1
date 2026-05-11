@@ -50,7 +50,7 @@ export default function HeroBillboard({ heroes }) {
         <section
             data-testid="hero-billboard"
             className="relative w-full overflow-hidden"
-            style={{ height: 'clamp(420px, 64vh, 720px)' }}
+            style={{ height: 'clamp(380px, 58vh, 660px)' }}
         >
             {list.map((h, i) => (
                 <div
@@ -102,35 +102,39 @@ export default function HeroBillboard({ heroes }) {
             />
 
             <div className="absolute inset-0 flex items-end">
+                {/* STATIC wordmark — lives OUTSIDE the per-slide
+                    `key={hero.id}` block so it doesn't re-fade
+                    when the carousel rotates backdrops.  Pinned to
+                    the top-left of the hero with a brand-feel
+                    drop-shadow. */}
+                <img
+                    src={Host.publicAsset('/brand/onnowtv-wordmark.png')}
+                    alt="ON NOW TV V2"
+                    onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                    }}
+                    style={{
+                        position: 'absolute',
+                        top: 'clamp(28px, 2.8vw, 42px)',
+                        left: 'clamp(92px, 6.5vw, 132px)',
+                        height: 'clamp(34px, 3.2vw, 50px)',
+                        width: 'auto',
+                        objectFit: 'contain',
+                        objectPosition: 'left center',
+                        zIndex: 12,
+                        filter:
+                            'drop-shadow(0 6px 22px rgba(93,200,255,0.35))',
+                    }}
+                />
+
                 <div
                     key={hero.id}
                     className="relative z-10 max-w-[58vw] vesper-fade-up"
                     style={{
                         paddingLeft: 'clamp(92px, 6.5vw, 132px)',
-                        paddingBottom: 'clamp(48px, 5vw, 96px)',
+                        paddingBottom: 'clamp(36px, 3.6vw, 72px)',
                     }}
                 >
-                    {/* Brand wordmark — sits ABOVE the eyebrow so
-                        the hero feels like a curated TV channel
-                        ident card.  Uses the bundled logo asset. */}
-                    <img
-                        src={Host.publicAsset('/brand/onnowtv-wordmark.png')}
-                        alt="ON NOW TV V2"
-                        onError={(e) => {
-                            // Fallback to PNG logo if wordmark is
-                            // missing from the bundle.
-                            e.currentTarget.style.display = 'none';
-                        }}
-                        style={{
-                            height: 'clamp(36px, 3.4vw, 52px)',
-                            width: 'auto',
-                            objectFit: 'contain',
-                            objectPosition: 'left center',
-                            marginBottom: 18,
-                            filter:
-                                'drop-shadow(0 6px 22px rgba(93,200,255,0.35))',
-                        }}
-                    />
                     <div className="vesper-eyebrow mb-3">{hero.eyebrow}</div>
                     <h1
                         data-testid="hero-title"

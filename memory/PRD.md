@@ -35,6 +35,22 @@ box** that supports **Stremio addons + Plex + Jellyfin**.
 - Single-user mode for v1 (no auth).
 
 ## Implemented (Iteration 10 — Feb 2026)
+## Implemented (Iteration 26 — Feb 2026)
+- **Wordmark made static** — moved the `<img src=onnowtv-wordmark.png>`
+  out of the per-slide `<div key={hero.id}>` block and pinned it
+  absolutely to `top: clamp(28px,2.8vw,42px)` /
+  `left: clamp(92px,6.5vw,132px)` of the hero `<section>`. It no
+  longer re-mounts on each carousel rotation, so it stays
+  rock-still while the backdrop and title content fade between
+  trending heroes.
+- **Hero height trimmed** — 64 vh → 58 vh (clamp 420-720 →
+  380-660 px) so the Networks shelf + Popular shelf header both
+  fit without bottom-clipping. The hero's bottom padding inside
+  the per-slide block also reduced from `clamp(48px,5vw,96px)` to
+  `clamp(36px,3.6vw,72px)` so the action row sits a touch tighter
+  to the bottom, again freeing room below for shelves.
+
+
 ## Implemented (Iteration 25 — Feb 2026)
 - **Hero bigger + wordmark above eyebrow** — billboard height
   56 vh → 64 vh (clamp 360-620 → 420-720 px). Generated a clean
