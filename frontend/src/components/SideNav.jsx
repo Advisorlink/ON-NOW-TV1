@@ -8,6 +8,7 @@ import {
     Tv,
     Film,
     Zap,
+    Radio,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Host from '@/lib/host';
@@ -17,6 +18,7 @@ const NAV = [
     { id: 'home', label: 'Home', icon: HomeIcon, path: '/' },
     { id: 'tv', label: 'TV Shows', icon: Tv, path: '/?filter=series' },
     { id: 'movies', label: 'Movies', icon: Film, path: '/?filter=movie' },
+    { id: 'livetv', label: 'Live TV', icon: Radio, path: '/livetv' },
     { id: 'search', label: 'Search', icon: Search, path: '/search' },
     { id: 'library', label: 'My Library', icon: Library, path: '/library' },
     { id: 'sources', label: 'Sources', icon: Plug, path: '/sources' },

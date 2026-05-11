@@ -909,6 +909,144 @@ async def tmdb_person(person_id: int):
     return {"cached": False, "data": out}
 
 
+# ----- Live TV (Xtream Codes, hardcoded server) ---------------------------
+LIVETV_SCHEME = os.environ.get("LIVETV_SCHEME", "http")
+LIVETV_HOST = os.environ.get("LIVETV_HOST", "")
+LIVETV_PORT = os.environ.get("LIVETV_PORT", "80")
+
+
+def _livetv_base() -> str:
+    return f"{LIVETV_SCHEME}://{LIVETV_HOST}:{LIVETV_PORT}"
+
+
+@api.get("/livetv/config")
+async def livetv_config():
+    """Hardcoded provider config consumed by the front-end.
+
+    The DNS comes from environment so the UI never shows it as text,
+    but a TV box on a residential IP can use it to talk to Xtream
+    directly when our datacentre IP is blocked by the provider's
+    anti-scraping layer.  Returns 503 when no host is configured.
+    """
+    if not LIVETV_HOST:
+        raise HTTPException(503, "Live TV not configured")
+    return {
+        "scheme": LIVETV_SCHEME,
+        "host": LIVETV_HOST,
+        "port": LIVETV_PORT,
+        "base": _livetv_base(),
+    }
+
+
+async def _livetv_call(action: str | None, **params: Any) -> Any:
+    """Try to hit the provider's player_api.php from the backend.
+
+    Most calls will fail with a timeout because the provider blocks
+    datacentre IPs — that's why the client also has a direct-fetch
+    fallback (frontend/src/lib/livetv.js).  Returns the parsed JSON
+    on success, or None on timeout/blocked.
+    """
+    if not LIVETV_HOST:
+        return None
+    url = f"{_livetv_base()}/player_api.php"
+    qp: Dict[str, Any] = {k: v for k, v in params.items() if v is not None}
+    if action:
+        qp["action"] = action
+    try:
+        async with httpx.AsyncClient(
+            timeout=10.0,
+            follow_redirects=True,
+            verify=False,
+            headers={"User-Agent": "ONNowTV/1.0"},
+        ) as c:
+            r = await c.get(url, params=qp)
+            if r.status_code == 200:
+                try:
+                    return r.json()
+                except ValueError:
+                    return None
+    except httpx.RequestError:
+        return None
+    return None
+
+
+@api.get("/livetv/auth")
+async def livetv_auth(username: str, password: str):
+    """Validate credentials against the hardcoded provider.
+
+    Frontend uses this when network conditions permit; if the call
+    fails or returns nothing useful we respond with `{ok: True,
+    direct: True}` so the client can retry the same call directly
+    from the box (residential IP, which the provider accepts).
+    """
+    if not username or not password:
+        raise HTTPException(400, "username + password required")
+    data = await _livetv_call(None, username=username, password=password)
+    if isinstance(data, dict) and (data.get("user_info") or {}).get("auth") == 1:
+        return {
+            "ok": True,
+            "direct": False,
+            "user_info": data.get("user_info"),
+            "server_info": data.get("server_info"),
+        }
+    return {"ok": True, "direct": True}
+
+
+@api.get("/livetv/categories")
+async def livetv_categories(username: str, password: str):
+    """Return live categories.  Falls back to `direct` if blocked."""
+    if not username or not password:
+        raise HTTPException(400, "username + password required")
+    data = await _livetv_call(
+        "get_live_categories", username=username, password=password
+    )
+    if isinstance(data, list):
+        return {"direct": False, "categories": data}
+    return {"direct": True, "categories": []}
+
+
+@api.get("/livetv/streams")
+async def livetv_streams(
+    username: str,
+    password: str,
+    category_id: Optional[str] = None,
+):
+    if not username or not password:
+        raise HTTPException(400, "username + password required")
+    data = await _livetv_call(
+        "get_live_streams",
+        username=username,
+        password=password,
+        category_id=category_id,
+    )
+    if isinstance(data, list):
+        return {"direct": False, "streams": data}
+    return {"direct": True, "streams": []}
+
+
+@api.get("/livetv/short-epg")
+async def livetv_short_epg(
+    username: str,
+    password: str,
+    stream_id: str,
+    limit: int = 4,
+):
+    if not username or not password:
+        raise HTTPException(400, "username + password required")
+    data = await _livetv_call(
+        "get_short_epg",
+        username=username,
+        password=password,
+        stream_id=stream_id,
+        limit=limit,
+    )
+    if isinstance(data, dict):
+        return {"direct": False, "epg": data.get("epg_listings") or []}
+    return {"direct": True, "epg": []}
+
+
+
+
 # ----- App wiring ----------------------------------------------------------
 app.include_router(api)
 

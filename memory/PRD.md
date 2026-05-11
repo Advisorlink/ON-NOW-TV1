@@ -1,3 +1,38 @@
+## 2026-02-11 — Live TV (Xtream Codes) shipped
+
+**What landed:**
+- Hardcoded DNS in `backend/.env` (`LIVETV_SCHEME/HOST/PORT`) — never shown to the user.
+- Backend `/api/livetv/{config,auth,categories,streams,short-epg}` with graceful `direct:true` fallback when our IP is blocked by the provider (always, in practice).
+- Frontend `lib/livetv.js` client lib with backend-first → direct-fallback fetch pattern (mirrors the Torrentio fallback). Auth has "unverified trust mode" so users behind weird networks aren't permanently blocked.
+- Side-nav now exposes a **Live TV** button (Radio icon, between Movies and Search).
+- `/livetv` route → `LiveTVLogin` (just username + password, DNS hidden) → on success → `LiveTVGuide`.
+- TVMate-style guide layout: top hero (live video + audio preview via hls.js, plus channel meta, Now/Next with progress bar, action buttons), bottom split into Categories rail (Favorites pinned at top) + Channel list with stream icons, channel numbers, fav stars.
+- Refresh + Sign-out + Favorite toggle in the hero.
+- D-pad spatial nav fully wired.
+- Native libVLC play on Enter (uses `.ts` URL); in-page preview uses `.m3u8`.
+
+**Server credentials provided by user (stored in backend/.env, NOT in PRD):**
+- `LIVETV_HOST=njala.ddns.me`, `LIVETV_PORT=8087`, `LIVETV_SCHEME=https`
+
+**Known limitation:** Our backend's datacentre IP is blocked by the IPTV provider — every Xtream API call from the backend times out. Frontend's direct-fetch fallback runs from the TV box's residential IP (which the provider accepts), so the app works on-device but cannot be fully exercised from our preview sandbox. This is the same pattern we already use for Torrentio.
+
+**Files added:**
+- `/app/frontend/src/lib/livetv.js`
+- `/app/frontend/src/components/LiveTVLogin.jsx`
+- `/app/frontend/src/components/LiveTVGuide.jsx`
+- `/app/frontend/src/components/LiveTVPreview.jsx`
+- `/app/frontend/src/pages/LiveTV.jsx`
+
+**Files modified:**
+- `/app/backend/.env` (LIVETV_* keys)
+- `/app/backend/server.py` (Live TV endpoints)
+- `/app/frontend/src/components/SideNav.jsx` (Live TV nav item + Radio icon)
+- `/app/frontend/src/App.js` (/livetv route)
+- `/app/frontend/package.json` (`hls.js` 1.6.16)
+
+---
+
+
 # Vesper — Product Requirements Document
 
 ## Origin
