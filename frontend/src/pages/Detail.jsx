@@ -565,13 +565,6 @@ export default function Detail() {
                                     Falling back to manual picker below
                                 </div>
                             )}
-
-                            {/* Cast carousel with actor photos —
-                                clicking a card goes to /actor/<id>. */}
-                            <CastShelf type={type} imdbId={id} />
-
-                            {/* More like this */}
-                            <SimilarShelf type={type} imdbId={id} />
                         </>
                     )}
 
@@ -1037,6 +1030,17 @@ export default function Detail() {
                     </section>
                     )}
                 </div>
+
+                {/* Wide shelves (Cast + More like this) live OUTSIDE the
+                    max-w-[60vw] text block so the horizontal carousels
+                    can use the full content width and bleed cards
+                    cleanly off-screen instead of being clipped. */}
+                {type === 'movie' && autoplayEnabled && (
+                    <div className="mt-4" data-testid="detail-wide-shelves">
+                        <CastShelf type={type} imdbId={id} />
+                        <SimilarShelf type={type} imdbId={id} />
+                    </div>
+                )}
             </main>
 
             {/* YouTube trailer modal — full-screen overlay with
