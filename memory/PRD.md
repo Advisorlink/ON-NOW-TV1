@@ -35,6 +35,19 @@ box** that supports **Stremio addons + Plex + Jellyfin**.
 - Single-user mode for v1 (no auth).
 
 ## Implemented (Iteration 10 — Feb 2026)
+## Implemented (Iteration 27 — Feb 2026)
+- **SideNav brand mark restyled** — removed the small logo +
+  "ON NOW TV V2" + "for HK1 · TV" block. Replaced with a single
+  glowing **V2** badge:
+  - **Collapsed** (icon rail): big neon-blue `V2` (32 px, weight
+    800, letter-spacing -0.04em) with text-shadow stack
+    `0 0 10px / 24px / 48px` + a `drop-shadow(0 0 18px)` filter
+    for a soft bloom — feels like a broadcast TV ident.
+  - **Expanded** (slide-out menu): brand block fades to opacity 0
+    + `pointer-events: none` so the slide-out is pure navigation
+    and the homepage hero wordmark is the sole brand surface.
+
+
 ## Implemented (Iteration 26 — Feb 2026)
 - **Wordmark made static** — moved the `<img src=onnowtv-wordmark.png>`
   out of the per-slide `<div key={hero.id}>` block and pinned it

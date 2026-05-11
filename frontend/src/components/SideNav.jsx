@@ -54,32 +54,35 @@ export default function SideNav() {
                 backdropFilter: expanded ? 'blur(14px)' : 'none',
             }}
         >
-            {/* Brand mark */}
-            <div className="flex items-center gap-3 pl-3 pr-3 mb-8 select-none">
-                <img
-                    src={Host.publicAsset('/brand/onnowtv-logo.png')}
-                    alt="ON NOW TV V2"
-                    className="shrink-0 w-10 h-10 object-contain"
-                    style={{ filter: 'drop-shadow(0 0 14px rgba(93,200,255,0.3))' }}
-                />
+            {/* Brand mark — big neon "V2" badge ONLY when the side
+                nav is collapsed (icon rail mode).  When expanded
+                the entire brand block hides so the homepage hero
+                wordmark is the sole brand surface.  This keeps the
+                slide-out menu pure navigation. */}
+            <div
+                className="flex items-center justify-center pl-0 pr-0 mb-8 select-none transition-opacity duration-200"
+                style={{
+                    height: 56,
+                    opacity: expanded ? 0 : 1,
+                    pointerEvents: expanded ? 'none' : 'auto',
+                }}
+            >
                 <div
-                    className="overflow-hidden whitespace-nowrap transition-opacity duration-300"
-                    style={{ opacity: expanded ? 1 : 0 }}
+                    aria-label="ON NOW TV V2"
+                    style={{
+                        fontFamily:
+                            'var(--theme-font-display, "Geist", sans-serif)',
+                        fontSize: 32,
+                        fontWeight: 800,
+                        letterSpacing: '-0.04em',
+                        lineHeight: 1,
+                        color: 'var(--vesper-blue, #5DC8FF)',
+                        textShadow:
+                            '0 0 10px rgba(93,200,255,0.55), 0 0 24px rgba(93,200,255,0.35), 0 0 48px rgba(93,200,255,0.18)',
+                        filter: 'drop-shadow(0 0 18px rgba(93,200,255,0.45))',
+                    }}
                 >
-                    <div
-                        className="vesper-display"
-                        style={{
-                            fontSize: 16,
-                            lineHeight: 1.05,
-                            letterSpacing: '-0.02em',
-                        }}
-                    >
-                        ON NOW TV{' '}
-                        <span style={{ color: 'var(--vesper-blue)' }}>V2</span>
-                    </div>
-                    <div className="vesper-eyebrow" style={{ fontSize: 9 }}>
-                        for HK1 · TV
-                    </div>
+                    V2
                 </div>
             </div>
 
