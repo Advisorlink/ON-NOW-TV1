@@ -37,6 +37,17 @@ export default function SideNav() {
         setAutoplay(next);
     };
 
+    // Mark the body when the side-nav is expanded so other parts of
+    // the page (e.g. the hero wordmark) can react via CSS without
+    // needing a React context.  Cleared on collapse / unmount.
+    React.useEffect(() => {
+        if (typeof document === 'undefined') return undefined;
+        document.body.classList.toggle('vesper-nav-open', expanded);
+        return () => {
+            document.body.classList.remove('vesper-nav-open');
+        };
+    }, [expanded]);
+
     return (
         <nav
             data-testid="side-nav"
@@ -54,35 +65,71 @@ export default function SideNav() {
                 backdropFilter: expanded ? 'blur(14px)' : 'none',
             }}
         >
-            {/* Brand mark — big neon "V2" badge ONLY when the side
-                nav is collapsed (icon rail mode).  When expanded
-                the entire brand block hides so the homepage hero
-                wordmark is the sole brand surface.  This keeps the
-                slide-out menu pure navigation. */}
+            {/* Brand mark — swaps based on sidebar state:
+                  collapsed → glowing "V2" badge
+                  expanded  → full "ON NOW TV V2" wordmark
+                Hero wordmark hides while the menu is open (body
+                class .vesper-nav-open driven by the effect above). */}
             <div
-                className="flex items-center justify-center pl-0 pr-0 mb-8 select-none transition-opacity duration-200"
+                className="relative mb-8 select-none"
                 style={{
                     height: 56,
-                    opacity: expanded ? 0 : 1,
-                    pointerEvents: expanded ? 'none' : 'auto',
+                    paddingLeft: expanded ? 16 : 0,
+                    paddingRight: expanded ? 16 : 0,
                 }}
             >
                 <div
-                    aria-label="ON NOW TV V2"
+                    aria-hidden={expanded}
+                    className="absolute inset-0 flex items-center justify-center transition-opacity duration-200"
                     style={{
-                        fontFamily:
-                            'var(--theme-font-display, "Geist", sans-serif)',
-                        fontSize: 32,
-                        fontWeight: 800,
-                        letterSpacing: '-0.04em',
-                        lineHeight: 1,
-                        color: 'var(--vesper-blue, #5DC8FF)',
-                        textShadow:
-                            '0 0 10px rgba(93,200,255,0.55), 0 0 24px rgba(93,200,255,0.35), 0 0 48px rgba(93,200,255,0.18)',
-                        filter: 'drop-shadow(0 0 18px rgba(93,200,255,0.45))',
+                        opacity: expanded ? 0 : 1,
+                        pointerEvents: expanded ? 'none' : 'auto',
                     }}
                 >
-                    V2
+                    <div
+                        aria-label="ON NOW TV V2"
+                        style={{
+                            fontFamily:
+                                'var(--theme-font-display, "Geist", sans-serif)',
+                            fontSize: 32,
+                            fontWeight: 800,
+                            letterSpacing: '-0.04em',
+                            lineHeight: 1,
+                            color: 'var(--vesper-blue, #5DC8FF)',
+                            textShadow:
+                                '0 0 10px rgba(93,200,255,0.55), 0 0 24px rgba(93,200,255,0.35), 0 0 48px rgba(93,200,255,0.18)',
+                            filter:
+                                'drop-shadow(0 0 18px rgba(93,200,255,0.45))',
+                        }}
+                    >
+                        V2
+                    </div>
+                </div>
+
+                <div
+                    aria-hidden={!expanded}
+                    className="absolute inset-0 flex items-center transition-opacity duration-200"
+                    style={{
+                        opacity: expanded ? 1 : 0,
+                        pointerEvents: expanded ? 'auto' : 'none',
+                        paddingLeft: 12,
+                    }}
+                >
+                    <img
+                        src={Host.publicAsset('/brand/onnowtv-wordmark.png')}
+                        alt="ON NOW TV V2"
+                        onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                        }}
+                        style={{
+                            height: 36,
+                            width: 'auto',
+                            objectFit: 'contain',
+                            objectPosition: 'left center',
+                            filter:
+                                'drop-shadow(0 4px 16px rgba(93,200,255,0.35))',
+                        }}
+                    />
                 </div>
             </div>
 

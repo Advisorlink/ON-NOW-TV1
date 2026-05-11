@@ -14,6 +14,7 @@ import {
 import FullscreenButton from '@/components/FullscreenButton';
 import SeriesEpisodes from '@/components/SeriesEpisodes';
 import SimilarShelf from '@/components/SimilarShelf';
+import CastShelf from '@/components/CastShelf';
 import Host from '@/lib/host';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
 import { API, Vesper } from '@/lib/api';
@@ -565,65 +566,9 @@ export default function Detail() {
                                 </div>
                             )}
 
-                            {/* Cast / Director / Writer chips */}
-                            {(meta.cast?.length > 0 ||
-                                meta.director?.length > 0) && (
-                                <section
-                                    className="mt-12"
-                                    data-testid="detail-cast"
-                                >
-                                    <h3
-                                        className="vesper-display"
-                                        style={{
-                                            fontSize: 22,
-                                            letterSpacing: '-0.02em',
-                                            marginBottom: 14,
-                                        }}
-                                    >
-                                        Cast & Crew
-                                    </h3>
-                                    <div className="flex flex-wrap gap-x-2 gap-y-3">
-                                        {meta.cast?.slice(0, 8).map((name) => (
-                                            <span
-                                                key={name}
-                                                className="font-sans"
-                                                style={{
-                                                    fontSize: 14,
-                                                    color: 'var(--vesper-text)',
-                                                    background: 'rgba(255,255,255,0.06)',
-                                                    border: '1px solid rgba(255,255,255,0.1)',
-                                                    padding: '6px 14px',
-                                                    borderRadius: 999,
-                                                }}
-                                            >
-                                                {name}
-                                            </span>
-                                        ))}
-                                    </div>
-                                    {meta.director?.length > 0 && (
-                                        <div
-                                            className="vesper-mono mt-5"
-                                            style={{
-                                                fontSize: 11,
-                                                color: 'var(--vesper-text-3)',
-                                                letterSpacing: '0.22em',
-                                                textTransform: 'uppercase',
-                                            }}
-                                        >
-                                            Directed by{' '}
-                                            <span
-                                                style={{
-                                                    color: 'var(--vesper-text-2)',
-                                                }}
-                                            >
-                                                {meta.director
-                                                    .slice(0, 3)
-                                                    .join(', ')}
-                                            </span>
-                                        </div>
-                                    )}
-                                </section>
-                            )}
+                            {/* Cast carousel with actor photos —
+                                clicking a card goes to /actor/<id>. */}
+                            <CastShelf type={type} imdbId={id} />
 
                             {/* More like this */}
                             <SimilarShelf type={type} imdbId={id} />

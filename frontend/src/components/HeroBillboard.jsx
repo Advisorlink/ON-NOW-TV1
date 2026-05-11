@@ -110,20 +110,21 @@ export default function HeroBillboard({ heroes }) {
                 <img
                     src={Host.publicAsset('/brand/onnowtv-wordmark.png')}
                     alt="ON NOW TV V2"
+                    className="vesper-hero-wordmark"
                     onError={(e) => {
                         e.currentTarget.style.display = 'none';
                     }}
                     style={{
                         position: 'absolute',
-                        top: 'clamp(28px, 2.8vw, 42px)',
-                        left: 'clamp(92px, 6.5vw, 132px)',
-                        height: 'clamp(34px, 3.2vw, 50px)',
+                        top: 'clamp(24px, 2.4vw, 36px)',
+                        left: 'clamp(96px, 6.8vw, 140px)',
+                        height: 32,
                         width: 'auto',
                         objectFit: 'contain',
                         objectPosition: 'left center',
                         zIndex: 12,
                         filter:
-                            'drop-shadow(0 6px 22px rgba(93,200,255,0.35))',
+                            'drop-shadow(0 4px 16px rgba(93,200,255,0.35))',
                     }}
                 />
 

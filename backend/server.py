@@ -812,6 +812,103 @@ async def tmdb_similar(type_: str, imdb_id: str):
     return {"cached": False, "data": out}
 
 
+@api.get("/tmdb/cast/{type_}/{imdb_id}")
+async def tmdb_cast(type_: str, imdb_id: str):
+    """Return up to 12 cast members for a title, each with a TMDB
+    person id + profile_path (for headshot), so the Detail page can
+    render proper actor avatars rather than just text chips."""
+    if type_ not in ("movie", "tv", "series"):
+        raise HTTPException(400, "type must be movie, tv or series")
+    media = "tv" if type_ in ("tv", "series") else "movie"
+
+    cache_key = f"tmdb_cast:{media}:{imdb_id}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return {"cached": True, "data": cached}
+
+    find = await _tmdb_get(
+        f"/find/{imdb_id}", {"external_source": "imdb_id"}
+    )
+    items_key = "movie_results" if media == "movie" else "tv_results"
+    matches = find.get(items_key) or []
+    if not matches:
+        return {"cached": False, "data": []}
+    tmdb_id = matches[0].get("id")
+    credits = await _tmdb_get(f"/{media}/{tmdb_id}/credits")
+    out: List[Dict[str, Any]] = []
+    for c in (credits.get("cast") or [])[:12]:
+        out.append({
+            "id": c.get("id"),
+            "name": c.get("name"),
+            "character": c.get("character"),
+            "photo": (
+                f"{TMDB_IMG}/w300{c['profile_path']}"
+                if c.get("profile_path") else None
+            ),
+        })
+    await cache.set(cache_key, out, 3600)
+    return {"cached": False, "data": out}
+
+
+@api.get("/tmdb/person/{person_id}")
+async def tmdb_person(person_id: int):
+    """Person profile + filmography for the Actor detail page.
+
+    Returns the person info plus their top 30 movie/TV credits
+    sorted by release date desc.  Used by the new /actor/:id route.
+    """
+    cache_key = f"tmdb_person:{person_id}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return {"cached": True, "data": cached}
+
+    person = await _tmdb_get(f"/person/{person_id}")
+    credits = await _tmdb_get(f"/person/{person_id}/combined_credits")
+    items: List[Dict[str, Any]] = []
+    for c in (credits.get("cast") or []):
+        if not c.get("poster_path"):
+            continue
+        media = c.get("media_type")
+        if media not in ("movie", "tv"):
+            continue
+        title = c.get("title") if media == "movie" else c.get("name")
+        year_raw = (
+            c.get("release_date") if media == "movie" else c.get("first_air_date")
+        ) or ""
+        items.append({
+            "tmdb_id": c.get("id"),
+            "type": "series" if media == "tv" else "movie",
+            "title": title,
+            "poster": f"{TMDB_IMG}/w500{c['poster_path']}",
+            "year": year_raw[:4] if year_raw else "",
+            "character": c.get("character") or "",
+            "rating": (
+                round(c.get("vote_average"), 1)
+                if isinstance(c.get("vote_average"), (int, float))
+                else None
+            ),
+        })
+    # Sort by year desc; empty year sinks
+    items.sort(key=lambda x: x.get("year") or "0", reverse=True)
+    items = items[:36]
+
+    out = {
+        "id": person.get("id"),
+        "name": person.get("name"),
+        "biography": person.get("biography"),
+        "birthday": person.get("birthday"),
+        "place_of_birth": person.get("place_of_birth"),
+        "known_for_department": person.get("known_for_department"),
+        "photo": (
+            f"{TMDB_IMG}/w500{person['profile_path']}"
+            if person.get("profile_path") else None
+        ),
+        "credits": items,
+    }
+    await cache.set(cache_key, out, 3600)
+    return {"cached": False, "data": out}
+
+
 # ----- App wiring ----------------------------------------------------------
 app.include_router(api)
 

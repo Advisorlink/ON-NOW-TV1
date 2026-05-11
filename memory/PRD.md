@@ -35,6 +35,38 @@ box** that supports **Stremio addons + Plex + Jellyfin**.
 - Single-user mode for v1 (no auth).
 
 ## Implemented (Iteration 10 — Feb 2026)
+## Implemented (Iteration 28 — Feb 2026)
+- **Wordmark size + visibility swap** — hero wordmark shrunk from
+  `clamp(34px, 3.2vw, 50px)` → fixed 32 px (matches the V2 mark
+  in the sidebar). When the sidebar is **expanded** the hero
+  wordmark hides (`body.vesper-nav-open .vesper-hero-wordmark
+  { opacity: 0 }`) and the full "ON NOW TV V2" wordmark appears
+  inside the slide-out menu instead. When the sidebar is
+  **collapsed**, the V2 mark sits at the top of the icon rail and
+  the hero wordmark is visible. Net effect: exactly one brand
+  surface visible at any time, no double-branding.
+- **Cast carousel with actor headshots** — new
+  `/api/tmdb/cast/{type}/{imdbId}` endpoint + new `CastShelf.jsx`
+  component. Replaces the old text-only chip list with a horizontal
+  carousel of circular actor headshots (image from TMDB
+  `profile_path` w300, falls back to a User-icon silhouette).
+  Each card shows `Name + UPPERCASE character name` below the
+  photo and uses the standard `data-focus-style="tile"` D-pad
+  treatment.
+- **Actor / Filmography detail page** — new
+  `/api/tmdb/person/{personId}` endpoint returns the person info
+  + their top 36 credits sorted by year desc, each with TMDB id,
+  poster, year, character. New route `/actor/:tmdbId` (Actor.jsx)
+  renders a 2-column header (large headshot left + name / birthday
+  / place / 8-line biography right) and a responsive grid of
+  filmography posters. Clicking a poster resolves the credit's
+  TMDB id → IMDB via the existing `/api/tmdb/imdb` route and
+  navigates into the standard Detail page.
+- **Similar-shelf cards slimmed** — `clamp(150px, 11vw, 200px)` →
+  `clamp(130px, 9.5vw, 170px)` for better fit alongside the new
+  cast row on screens where both are visible.
+
+
 ## Implemented (Iteration 27 — Feb 2026)
 - **SideNav brand mark restyled** — removed the small logo +
   "ON NOW TV V2" + "for HK1 · TV" block. Replaced with a single

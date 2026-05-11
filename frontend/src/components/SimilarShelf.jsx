@@ -94,7 +94,7 @@ export default function SimilarShelf({ type, imdbId }) {
                         onClick={() => goTo(it)}
                         className="relative overflow-hidden rounded-xl text-left shrink-0"
                         style={{
-                            width: 'clamp(150px, 11vw, 200px)',
+                            width: 'clamp(130px, 9.5vw, 170px)',
                             aspectRatio: '2 / 3',
                             background: 'var(--vesper-bg-2)',
                             border: '1px solid rgba(255,255,255,0.05)',

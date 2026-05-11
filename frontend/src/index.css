@@ -110,6 +110,18 @@ body {
     outline: none;
 }
 
+
+/* Hide the hero wordmark when the side-nav is expanded — the
+   wordmark inside the open menu becomes the active brand surface
+   so we don't show two at once. */
+.vesper-hero-wordmark {
+    transition: opacity 180ms ease;
+}
+body.vesper-nav-open .vesper-hero-wordmark {
+    opacity: 0;
+    pointer-events: none;
+}
+
 /* ------------------------------------------------------------------
    GPU acceleration hints — promote scrollable shelves + focused
    tiles onto their own compositor layer.  This is the single most

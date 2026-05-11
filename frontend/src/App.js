@@ -9,6 +9,7 @@ import Search from '@/pages/Search';
 import Network from '@/pages/Network';
 import Resolve from '@/pages/Resolve';
 import Settings from '@/pages/Settings';
+import Actor from '@/pages/Actor';
 import { ThemeProvider } from '@/themes/ThemeProvider';
 
 // HashRouter works under file:// (sideloaded APK); BrowserRouter
@@ -48,6 +49,7 @@ function App() {
                         <Route path="/resolve/:type/:id" element={<Resolve />} />
                         <Route path="/library" element={<NotImplemented name="My Library" />} />
                         <Route path="/settings" element={<Settings />} />
+                        <Route path="/actor/:tmdbId" element={<Actor />} />
                         <Route path="/title/:type/:id" element={<Detail />} />
                         <Route path="/title/:id" element={<Detail />} />
                         <Route path="/play" element={<Player />} />
