@@ -50,7 +50,7 @@ export default function HeroBillboard({ heroes }) {
         <section
             data-testid="hero-billboard"
             className="relative w-full overflow-hidden"
-            style={{ height: 'clamp(360px, 56vh, 620px)' }}
+            style={{ height: 'clamp(420px, 64vh, 720px)' }}
         >
             {list.map((h, i) => (
                 <div
@@ -110,6 +110,27 @@ export default function HeroBillboard({ heroes }) {
                         paddingBottom: 'clamp(48px, 5vw, 96px)',
                     }}
                 >
+                    {/* Brand wordmark — sits ABOVE the eyebrow so
+                        the hero feels like a curated TV channel
+                        ident card.  Uses the bundled logo asset. */}
+                    <img
+                        src={Host.publicAsset('/brand/onnowtv-wordmark.png')}
+                        alt="ON NOW TV V2"
+                        onError={(e) => {
+                            // Fallback to PNG logo if wordmark is
+                            // missing from the bundle.
+                            e.currentTarget.style.display = 'none';
+                        }}
+                        style={{
+                            height: 'clamp(36px, 3.4vw, 52px)',
+                            width: 'auto',
+                            objectFit: 'contain',
+                            objectPosition: 'left center',
+                            marginBottom: 18,
+                            filter:
+                                'drop-shadow(0 6px 22px rgba(93,200,255,0.35))',
+                        }}
+                    />
                     <div className="vesper-eyebrow mb-3">{hero.eyebrow}</div>
                     <h1
                         data-testid="hero-title"

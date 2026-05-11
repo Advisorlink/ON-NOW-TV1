@@ -751,6 +751,67 @@ async def tmdb_trending(
     return {"cached": False, "data": out}
 
 
+@api.get("/tmdb/similar/{type_}/{imdb_id}")
+async def tmdb_similar(type_: str, imdb_id: str):
+    """Return up to 12 'similar to' titles for a given IMDB id.
+
+    Uses TMDB's `/movie|tv/{id}/recommendations` endpoint after
+    resolving IMDB → TMDB.  The detail page renders these as a
+    horizontal "More like this" shelf.
+    """
+    if type_ not in ("movie", "tv", "series"):
+        raise HTTPException(400, "type must be movie, tv or series")
+    media = "tv" if type_ in ("tv", "series") else "movie"
+
+    cache_key = f"tmdb_similar:{media}:{imdb_id}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return {"cached": True, "data": cached}
+
+    # Resolve imdb_id → TMDB id via the find endpoint.
+    find = await _tmdb_get(
+        f"/find/{imdb_id}", {"external_source": "imdb_id"}
+    )
+    items_key = "movie_results" if media == "movie" else "tv_results"
+    matches = find.get(items_key) or []
+    if not matches:
+        return {"cached": False, "data": []}
+    tmdb_id = matches[0].get("id")
+    if not tmdb_id:
+        return {"cached": False, "data": []}
+
+    rec = await _tmdb_get(f"/{media}/{tmdb_id}/recommendations")
+    out: List[Dict[str, Any]] = []
+    for item in (rec.get("results") or [])[:24]:
+        if not item.get("poster_path"):
+            continue
+        title = item.get("name") if media == "tv" else item.get("title")
+        year_raw = (
+            item.get("first_air_date") if media == "tv" else item.get("release_date")
+        ) or ""
+        out.append({
+            "tmdb_id": item.get("id"),
+            "type": "series" if media == "tv" else "movie",
+            "title": title,
+            "poster": f"{TMDB_IMG}/w500{item['poster_path']}",
+            "backdrop": (
+                f"{TMDB_IMG}/w780{item['backdrop_path']}"
+                if item.get("backdrop_path") else None
+            ),
+            "year": year_raw[:4] if year_raw else "",
+            "rating": (
+                round(item.get("vote_average"), 1)
+                if isinstance(item.get("vote_average"), (int, float))
+                else None
+            ),
+        })
+        if len(out) >= 12:
+            break
+
+    await cache.set(cache_key, out, 3600)  # 1 h
+    return {"cached": False, "data": out}
+
+
 # ----- App wiring ----------------------------------------------------------
 app.include_router(api)
 

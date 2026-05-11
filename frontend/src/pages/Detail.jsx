@@ -8,15 +8,19 @@ import {
     Copy,
     Magnet,
     Info,
+    Plus,
+    Film,
 } from 'lucide-react';
 import FullscreenButton from '@/components/FullscreenButton';
 import SeriesEpisodes from '@/components/SeriesEpisodes';
+import SimilarShelf from '@/components/SimilarShelf';
 import Host from '@/lib/host';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
 import { API, Vesper } from '@/lib/api';
 import { qualityBadge, qualityTags, toneColors } from '@/lib/streamMeta';
 import { getAutoplay1080p } from '@/lib/prefs';
 import * as cw from '@/lib/continueWatching';
+import * as img from '@/lib/img';
 
 const streamMode = (s) => {
     if (s?.url) return 'direct';
@@ -64,6 +68,19 @@ export default function Detail() {
     const [streamLoading, setStreamLoading] = useState(true);
     const [err, setErr] = useState(null);
     const [copied, setCopied] = useState(null);
+    const [trailerOpen, setTrailerOpen] = useState(false);
+
+    // First YouTube trailer ID, if any.  Cinemeta returns both
+    // `trailerStreams: [{ ytId }]` and `trailers: [{ source }]`;
+    // we accept either.
+    const trailerYtId = useMemo(() => {
+        if (!meta) return null;
+        return (
+            (meta.trailerStreams || []).find((x) => x?.ytId)?.ytId ||
+            (meta.trailers || []).find((x) => x?.source)?.source ||
+            null
+        );
+    }, [meta]);
 
     useEffect(() => {
         let cancel = false;
@@ -425,82 +442,192 @@ export default function Detail() {
                         </p>
                     )}
 
-                    {/* AUTOPLAY MODE — when on, show a big Play
-                        button that fires the same ?autoplay=1 flow
-                        (auto-pick first 1080p direct stream).  The
-                        streams list stays hidden until the user
-                        either turns Autoplay off (from the sidebar)
-                        or no 1080p stream is available, in which
-                        case the streams list reappears as a manual
-                        fallback. */}
+                    {/* AUTOPLAY MODE — premium movie page.
+                        Big "Play / Trailer / My List" action row,
+                        Cast section, and a "More like this" shelf.
+                        The streams list is hidden whenever a 1080p
+                        candidate is available; otherwise it falls
+                        back so the user always has a path. */}
                     {type === 'movie' && autoplayEnabled && (
-                        <div className="mt-8 flex items-center gap-3 flex-wrap">
-                            <button
-                                data-testid="detail-play-autoplay"
-                                data-focusable="true"
-                                data-focus-style="pill"
-                                data-initial-focus="true"
-                                tabIndex={0}
-                                onClick={triggerAutoplay}
-                                disabled={
-                                    streamLoading || autoplayCandidate === null
-                                }
-                                className="flex items-center gap-2.5 rounded-full font-sans font-semibold"
-                                style={{
-                                    height: 'clamp(50px, 4vw, 60px)',
-                                    paddingLeft: 'clamp(24px, 1.8vw, 32px)',
-                                    paddingRight: 'clamp(28px, 2.2vw, 38px)',
-                                    fontSize: 'clamp(15px, 1.15vw, 18px)',
-                                    background:
+                        <>
+                            <div className="mt-8 flex items-center gap-3 flex-wrap">
+                                <button
+                                    data-testid="detail-play-autoplay"
+                                    data-focusable="true"
+                                    data-focus-style="pill"
+                                    data-initial-focus="true"
+                                    tabIndex={0}
+                                    onClick={triggerAutoplay}
+                                    disabled={
                                         streamLoading ||
                                         autoplayCandidate === null
-                                            ? 'rgba(255,255,255,0.10)'
-                                            : 'var(--vesper-blue)',
-                                    color:
-                                        streamLoading ||
-                                        autoplayCandidate === null
-                                            ? 'var(--vesper-text-2)'
-                                            : 'var(--vesper-bg-0)',
-                                    opacity:
-                                        streamLoading ||
-                                        autoplayCandidate === null
-                                            ? 0.7
-                                            : 1,
-                                }}
-                            >
-                                {streamLoading ? (
-                                    <>
-                                        <Loader2
-                                            className="vesper-spin"
-                                            size={18}
-                                        />
-                                        Finding 1080p…
-                                    </>
-                                ) : autoplayCandidate ? (
-                                    <>
-                                        <Play size={18} fill="currentColor" />
-                                        Play 1080p
-                                    </>
-                                ) : (
-                                    <>
-                                        <Play size={18} />
-                                        No 1080p stream found
-                                    </>
+                                    }
+                                    className="flex items-center gap-2.5 rounded-full font-sans font-semibold"
+                                    style={{
+                                        height: 'clamp(50px, 4vw, 60px)',
+                                        paddingLeft: 'clamp(26px, 1.8vw, 34px)',
+                                        paddingRight: 'clamp(30px, 2.2vw, 40px)',
+                                        fontSize: 'clamp(15px, 1.15vw, 18px)',
+                                        background: autoplayCandidate
+                                            ? '#fff'
+                                            : 'rgba(255,255,255,0.10)',
+                                        color: autoplayCandidate
+                                            ? 'var(--vesper-bg-0)'
+                                            : 'var(--vesper-text-2)',
+                                        opacity:
+                                            streamLoading ||
+                                            autoplayCandidate === null
+                                                ? 0.7
+                                                : 1,
+                                    }}
+                                >
+                                    {streamLoading ? (
+                                        <>
+                                            <Loader2
+                                                className="vesper-spin"
+                                                size={18}
+                                            />
+                                            Finding stream…
+                                        </>
+                                    ) : autoplayCandidate ? (
+                                        <>
+                                            <Play
+                                                size={18}
+                                                fill="currentColor"
+                                            />
+                                            Play
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Play size={18} />
+                                            No stream found
+                                        </>
+                                    )}
+                                </button>
+
+                                {trailerYtId && (
+                                    <button
+                                        data-testid="detail-trailer-btn"
+                                        data-focusable="true"
+                                        data-focus-style="pill"
+                                        tabIndex={0}
+                                        onClick={() =>
+                                            setTrailerOpen(true)
+                                        }
+                                        className="flex items-center gap-2 rounded-full font-sans font-medium"
+                                        style={{
+                                            height: 'clamp(50px, 4vw, 60px)',
+                                            paddingLeft: 'clamp(22px, 1.6vw, 30px)',
+                                            paddingRight: 'clamp(22px, 1.6vw, 30px)',
+                                            fontSize: 'clamp(15px, 1.05vw, 17px)',
+                                            background: 'rgba(255,255,255,0.10)',
+                                            color: 'var(--vesper-text)',
+                                            border: '1px solid rgba(255,255,255,0.16)',
+                                        }}
+                                    >
+                                        <Film size={17} strokeWidth={1.7} />
+                                        Trailer
+                                    </button>
                                 )}
-                            </button>
-                            <div
-                                className="vesper-mono"
-                                style={{
-                                    fontSize: 11,
-                                    color: 'var(--vesper-text-3)',
-                                    letterSpacing: '0.18em',
-                                    textTransform: 'uppercase',
-                                    paddingLeft: 8,
-                                }}
-                            >
-                                Autoplay ON · turn off in side menu for picker
+
+                                <button
+                                    data-testid="detail-mylist-btn"
+                                    data-focusable="true"
+                                    data-focus-style="pill"
+                                    tabIndex={0}
+                                    className="flex items-center gap-2 rounded-full font-sans font-medium"
+                                    style={{
+                                        height: 'clamp(50px, 4vw, 60px)',
+                                        paddingLeft: 'clamp(22px, 1.6vw, 30px)',
+                                        paddingRight: 'clamp(22px, 1.6vw, 30px)',
+                                        fontSize: 'clamp(15px, 1.05vw, 17px)',
+                                        background: 'rgba(255,255,255,0.06)',
+                                        color: 'var(--vesper-text-2)',
+                                        border: '1px solid rgba(255,255,255,0.12)',
+                                    }}
+                                >
+                                    <Plus size={17} strokeWidth={1.7} />
+                                    My List
+                                </button>
                             </div>
-                        </div>
+
+                            {!streamLoading && autoplayCandidate === null && (
+                                <div
+                                    className="vesper-mono mt-3"
+                                    style={{
+                                        fontSize: 11,
+                                        color: 'var(--vesper-text-3)',
+                                        letterSpacing: '0.18em',
+                                        textTransform: 'uppercase',
+                                    }}
+                                >
+                                    Falling back to manual picker below
+                                </div>
+                            )}
+
+                            {/* Cast / Director / Writer chips */}
+                            {(meta.cast?.length > 0 ||
+                                meta.director?.length > 0) && (
+                                <section
+                                    className="mt-12"
+                                    data-testid="detail-cast"
+                                >
+                                    <h3
+                                        className="vesper-display"
+                                        style={{
+                                            fontSize: 22,
+                                            letterSpacing: '-0.02em',
+                                            marginBottom: 14,
+                                        }}
+                                    >
+                                        Cast & Crew
+                                    </h3>
+                                    <div className="flex flex-wrap gap-x-2 gap-y-3">
+                                        {meta.cast?.slice(0, 8).map((name) => (
+                                            <span
+                                                key={name}
+                                                className="font-sans"
+                                                style={{
+                                                    fontSize: 14,
+                                                    color: 'var(--vesper-text)',
+                                                    background: 'rgba(255,255,255,0.06)',
+                                                    border: '1px solid rgba(255,255,255,0.1)',
+                                                    padding: '6px 14px',
+                                                    borderRadius: 999,
+                                                }}
+                                            >
+                                                {name}
+                                            </span>
+                                        ))}
+                                    </div>
+                                    {meta.director?.length > 0 && (
+                                        <div
+                                            className="vesper-mono mt-5"
+                                            style={{
+                                                fontSize: 11,
+                                                color: 'var(--vesper-text-3)',
+                                                letterSpacing: '0.22em',
+                                                textTransform: 'uppercase',
+                                            }}
+                                        >
+                                            Directed by{' '}
+                                            <span
+                                                style={{
+                                                    color: 'var(--vesper-text-2)',
+                                                }}
+                                            >
+                                                {meta.director
+                                                    .slice(0, 3)
+                                                    .join(', ')}
+                                            </span>
+                                        </div>
+                                    )}
+                                </section>
+                            )}
+
+                            {/* More like this */}
+                            <SimilarShelf type={type} imdbId={id} />
+                        </>
                     )}
 
                     {/* Stream picker (movies) / Episode browser (series) */}
@@ -966,6 +1093,69 @@ export default function Detail() {
                     )}
                 </div>
             </main>
+
+            {/* YouTube trailer modal — full-screen overlay with
+                a single auto-focused Close button so D-pad works. */}
+            {trailerOpen && trailerYtId && (
+                <TrailerOverlay
+                    ytId={trailerYtId}
+                    onClose={() => setTrailerOpen(false)}
+                />
+            )}
+        </div>
+    );
+}
+
+function TrailerOverlay({ ytId, onClose }) {
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key === 'Escape' || e.key === 'Backspace') onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose]);
+    return (
+        <div
+            data-testid="trailer-overlay"
+            className="fixed inset-0 z-50 flex items-center justify-center"
+            style={{
+                background: 'rgba(2, 4, 10, 0.92)',
+                backdropFilter: 'blur(18px)',
+            }}
+        >
+            <button
+                data-testid="trailer-close"
+                data-focusable="true"
+                data-focus-style="pill"
+                data-initial-focus="true"
+                tabIndex={0}
+                autoFocus
+                onClick={onClose}
+                className="absolute top-6 right-6 flex items-center gap-2 rounded-full font-sans font-semibold"
+                style={{
+                    height: 44,
+                    padding: '0 18px',
+                    background: 'rgba(255,255,255,0.12)',
+                    color: 'var(--vesper-text)',
+                    border: '1px solid rgba(255,255,255,0.18)',
+                    fontSize: 14,
+                }}
+            >
+                ← Close
+            </button>
+            <iframe
+                title="Trailer"
+                src={`https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1`}
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+                style={{
+                    width: 'min(90vw, 1280px)',
+                    height: 'min(56vw, 720px)',
+                    border: 'none',
+                    borderRadius: 18,
+                    boxShadow: '0 30px 80px rgba(0,0,0,0.55)',
+                }}
+            />
         </div>
     );
 }

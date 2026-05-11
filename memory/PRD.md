@@ -35,6 +35,39 @@ box** that supports **Stremio addons + Plex + Jellyfin**.
 - Single-user mode for v1 (no auth).
 
 ## Implemented (Iteration 10 — Feb 2026)
+## Implemented (Iteration 25 — Feb 2026)
+- **Hero bigger + wordmark above eyebrow** — billboard height
+  56 vh → 64 vh (clamp 360-620 → 420-720 px). Generated a clean
+  Vera-Bold PNG wordmark at `/public/brand/onnowtv-wordmark.png`:
+  white "ON NOW TV" + neon-blue "V2" + soft blue glow circle
+  behind the V2. Placed above the FEATURED · ACTION eyebrow in
+  `HeroBillboard.jsx` with `drop-shadow(0 6px 22px rgba(93,200,255,0.35))`
+  so it pops off the backdrop. Graceful onError fallback hides it
+  if the asset is missing from a future bundle.
+- **Premium movie details page in Autoplay mode** — replaced the
+  single-button autoplay UI with a full cinema-style detail page:
+  - **Action row**: white "Play" pill (no "1080p" wording),
+    "Trailer" pill (only when Cinemeta returned a YouTube trailer
+    ID), "+ My List" pill.
+  - **Cast & Crew section**: first 8 cast members rendered as
+    rounded chips + "Directed by ..." line below.
+  - **More like this shelf** — new component `SimilarShelf.jsx`
+    backed by new backend endpoint `/api/tmdb/similar/{type}/{imdbId}`
+    which proxies TMDB `/movie|tv/{id}/recommendations` (12 items,
+    1 h cache). Posters use the same focus-style="tile" treatment
+    as the rest of the app; clicking re-resolves TMDB → IMDB and
+    navigates to that title's detail page.
+  - **Trailer modal** — fullscreen overlay with embedded YouTube
+    `iframe?autoplay=1&rel=0&modestbranding=1`, auto-focused
+    "← Close" button, Escape/Backspace dismiss. Lives in a
+    new `TrailerOverlay` component inside Detail.jsx.
+  - Smart fallback: when no 1080p stream is available, the
+    streams list reappears below the cast / similar shelf with a
+    quiet "Falling back to manual picker below" hint.
+  - When Autoplay is OFF, the streams list shows directly
+    (existing behavior preserved).
+
+
 ## Implemented (Iteration 24 — Feb 2026)
 - **Autoplay now applies to TV show episodes** — `SeriesEpisodes.jsx`
   `handleEpisodeClick` checks `getAutoplay1080p()` on every episode
