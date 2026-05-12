@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     RefreshCw,
     Star,
@@ -59,6 +59,94 @@ export default function LiveTVGuide({ onSignOut }) {
     const [epgByCh, setEpgByCh] = useState({}); // stream_id → [decoded short epg]
     const [refreshing, setRefreshing] = useState(false);
     const [favs, setFavs] = useState(getFavorites());
+
+    // Refs used to programmatically move D-pad focus between the
+    // three columns (categories → channels → EPG).
+    const channelsRef = useRef(null);
+    const epgRef = useRef(null);
+    // Set to true when the user presses Enter on a category — once
+    // the channel list re-renders we move focus to the first row.
+    const pendingChannelFocusRef = useRef(false);
+
+    const handlePickCategory = (catId) => {
+        setActiveCat(catId);
+        pendingChannelFocusRef.current = true;
+    };
+
+    // After channels finish loading following an Enter on a category,
+    // jump focus to the first channel row.
+    useEffect(() => {
+        if (!pendingChannelFocusRef.current) return;
+        if (loadingChs) return;
+        if (!channels.length) {
+            pendingChannelFocusRef.current = false;
+            return;
+        }
+        // Wait one frame so the new rows have mounted.
+        const t = setTimeout(() => {
+            const first = channelsRef.current?.querySelector(
+                '[data-focusable="true"]'
+            );
+            if (first) {
+                first.focus({ preventScroll: true });
+                first.setAttribute('data-focused', 'true');
+                // Make sure the channels scroller is at the top so the
+                // newly-focused first row is visible.
+                channelsRef.current.scrollTop = 0;
+            }
+            pendingChannelFocusRef.current = false;
+        }, 30);
+        return () => clearTimeout(t);
+    }, [channels, loadingChs]);
+
+    // Window-level interceptor: when the user presses Right while
+    // focus is on a channel row, jump them to the FIRST visible EPG
+    // row.  Spatial nav's geometric matcher is unreliable when the
+    // EPG panel is still loading or when the channel rows are taller
+    // than the corresponding EPG row stack.
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key !== 'ArrowRight') return;
+            const ae = document.activeElement;
+            if (!ae || !channelsRef.current || !epgRef.current) return;
+            if (!channelsRef.current.contains(ae)) return;
+            const firstEpg = epgRef.current.querySelector(
+                '[data-focusable="true"]:not([disabled])'
+            );
+            if (firstEpg) {
+                e.preventDefault();
+                e.stopPropagation();
+                firstEpg.focus({ preventScroll: true });
+                firstEpg.setAttribute('data-focused', 'true');
+            }
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, []);
+
+    // Symmetrical interceptor for Left: from EPG → back to the
+    // currently-focused channel row (or the first one in view).
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key !== 'ArrowLeft') return;
+            const ae = document.activeElement;
+            if (!ae || !channelsRef.current || !epgRef.current) return;
+            if (!epgRef.current.contains(ae)) return;
+            const focusedRow =
+                channelsRef.current.querySelector(
+                    `[data-testid="channel-${focusedChannel?.stream_id}"]`
+                ) ||
+                channelsRef.current.querySelector('[data-focusable="true"]');
+            if (focusedRow) {
+                e.preventDefault();
+                e.stopPropagation();
+                focusedRow.focus({ preventScroll: true });
+                focusedRow.setAttribute('data-focused', 'true');
+            }
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [focusedChannel?.stream_id]);
 
     // --- load categories on mount ---
     const loadCats = async () => {
@@ -344,7 +432,7 @@ export default function LiveTVGuide({ onSignOut }) {
                         label="Favorites"
                         count={favs.length}
                         active={activeCat === VIRTUAL_FAVORITES_ID}
-                        onClick={() => setActiveCat(VIRTUAL_FAVORITES_ID)}
+                        onClick={() => handlePickCategory(VIRTUAL_FAVORITES_ID)}
                         icon={
                             <Heart
                                 size={14}
@@ -364,7 +452,7 @@ export default function LiveTVGuide({ onSignOut }) {
                                 testid={`cat-${c.category_id}`}
                                 label={cleanCategoryName(c.category_name)}
                                 active={activeCat === c.category_id}
-                                onClick={() => setActiveCat(c.category_id)}
+                                onClick={() => handlePickCategory(c.category_id)}
                             />
                         ))
                     )}
@@ -372,6 +460,7 @@ export default function LiveTVGuide({ onSignOut }) {
 
                 {/* Channels list */}
                 <section
+                    ref={channelsRef}
                     data-testid="livetv-channels"
                     className="relative overflow-y-auto"
                     style={{ padding: '14px 18px 80px' }}
@@ -422,7 +511,9 @@ export default function LiveTVGuide({ onSignOut }) {
                 </section>
 
                 {/* EPG side panel — full day for focused channel */}
-                <LiveTVEpgPanel channel={focusedChannel} />
+                <div ref={epgRef} className="h-full overflow-hidden">
+                    <LiveTVEpgPanel channel={focusedChannel} />
+                </div>
             </div>
         </div>
     );
