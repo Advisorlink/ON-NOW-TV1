@@ -31,6 +31,7 @@ import LiveTVPreview from './LiveTVPreview';
 import LiveTVEpgPanel from './LiveTVEpgPanel';
 
 const VIRTUAL_FAVORITES_ID = '__favorites__';
+const VIRTUAL_ALL_ID = '__all__';
 
 /**
  * TVMate-grade live TV guide.
@@ -167,14 +168,15 @@ export default function LiveTVGuide({ onSignOut }) {
         try {
             const cats = await getLiveCategories(creds);
             setCategories(cats);
-            // If we landed on Favorites but there are none, jump to the
-            // first real category so the user sees content immediately.
+            // If we landed on Favorites but there are none, jump to
+            // the All Channels view so the user sees content
+            // immediately on first launch.
             if (
                 activeCat === VIRTUAL_FAVORITES_ID &&
                 favs.length === 0 &&
                 cats.length > 0
             ) {
-                setActiveCat(cats[0].category_id);
+                setActiveCat(VIRTUAL_ALL_ID);
             }
         } catch (e) {
             setErr(e?.message || 'Could not load categories');
@@ -197,6 +199,12 @@ export default function LiveTVGuide({ onSignOut }) {
             try {
                 if (activeCat === VIRTUAL_FAVORITES_ID) {
                     if (!cancel) setChannels(favs);
+                } else if (activeCat === VIRTUAL_ALL_ID) {
+                    // "All Channels" — fetch the entire catalogue
+                    // (Xtream returns every channel when no
+                    // category_id is supplied).
+                    const list = await getLiveStreams(creds, null);
+                    if (!cancel) setChannels(list);
                 } else {
                     const list = await getLiveStreams(creds, activeCat);
                     if (!cancel) setChannels(list);
@@ -378,6 +386,9 @@ export default function LiveTVGuide({ onSignOut }) {
             await loadCats();
             if (activeCat === VIRTUAL_FAVORITES_ID) {
                 setChannels(getFavorites());
+            } else if (activeCat === VIRTUAL_ALL_ID) {
+                const list = await getLiveStreams(creds, null);
+                setChannels(list);
             } else {
                 const list = await getLiveStreams(creds, activeCat);
                 setChannels(list);
@@ -541,6 +552,18 @@ export default function LiveTVGuide({ onSignOut }) {
                                 size={14}
                                 strokeWidth={1.8}
                                 fill="currentColor"
+                            />
+                        }
+                    />
+                    <CategoryItem
+                        testid={`cat-${VIRTUAL_ALL_ID}`}
+                        label="All Channels"
+                        active={activeCat === VIRTUAL_ALL_ID}
+                        onClick={() => handlePickCategory(VIRTUAL_ALL_ID)}
+                        icon={
+                            <TvIcon
+                                size={14}
+                                strokeWidth={1.8}
                             />
                         }
                         pinned
@@ -1327,11 +1350,69 @@ function SearchBar({ value, onChange, resultCount, totalCount }) {
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 onKeyDown={(e) => {
-                    // Down arrow leaves the input and lets spatial nav
-                    // drop into the channel list.
-                    if (e.key === 'ArrowDown' || e.key === 'Escape') {
+                    if (e.key === 'Escape') {
+                        e.preventDefault();
+                        e.stopPropagation();
                         e.currentTarget.blur();
+                        return;
                     }
+                    if (e.key === 'ArrowDown') {
+                        // Drop focus into the FIRST channel row directly.
+                        // We must blur the input first AND swallow the
+                        // event before window-level spatial nav runs —
+                        // otherwise it walks "down" from the input
+                        // geometrically, which on a non-existent target
+                        // is then treated as "leave content", opening
+                        // the side nav.
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const channelsSection = document.querySelector(
+                            '[data-testid="livetv-channels"]'
+                        );
+                        const firstChannel = channelsSection?.querySelector(
+                            '[data-testid^="channel-"][data-focusable="true"]'
+                        );
+                        if (firstChannel) {
+                            e.currentTarget.blur();
+                            firstChannel.focus({ preventScroll: true });
+                            firstChannel.setAttribute('data-focused', 'true');
+                        }
+                        return;
+                    }
+                    if (e.key === 'ArrowUp') {
+                        // Up from search → categories (first one).
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const firstCat = document.querySelector(
+                            '[data-testid="livetv-categories"] [data-focusable="true"]'
+                        );
+                        if (firstCat) {
+                            e.currentTarget.blur();
+                            firstCat.focus({ preventScroll: true });
+                            firstCat.setAttribute('data-focused', 'true');
+                        }
+                        return;
+                    }
+                    if (e.key === 'ArrowLeft' && e.currentTarget.selectionStart === 0) {
+                        // Left at the START of the input → categories.
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const activeCat = document.querySelector(
+                            '[data-testid="livetv-categories"] [data-focused="true"]'
+                        );
+                        const target =
+                            activeCat ||
+                            document.querySelector(
+                                '[data-testid="livetv-categories"] [data-focusable="true"]'
+                            );
+                        if (target) {
+                            e.currentTarget.blur();
+                            target.focus({ preventScroll: true });
+                            target.setAttribute('data-focused', 'true');
+                        }
+                    }
+                    // ArrowRight & ArrowLeft mid-text are NATIVE input
+                    // cursor movement — don't intercept.
                 }}
                 placeholder="Search channels in this category…"
                 className="flex-1 bg-transparent outline-none px-3"
