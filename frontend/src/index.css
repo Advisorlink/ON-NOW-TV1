@@ -548,3 +548,101 @@ a[href*="app.emergent"],
     0% { transform: translateX(-100%); }
     100% { transform: translateX(100%); }
 }
+
+/* ============================================================
+ * VIRTUAL CHANNEL LIST — TiviMate-style
+ *   Fully scoped to .vlist-scroll so no global rule can leak
+ *   onto the rows.  ZERO transitions, ZERO will-change, ZERO
+ *   transforms.  Rows are absolutely-positioned inside a tall
+ *   virtual container; only ~14 of them ever exist in the DOM.
+ * ============================================================ */
+.vlist-scroll {
+    position: relative;
+    height: 100%;
+    width: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    contain: strict;
+    /* The browser is told this region is its own paint root so
+       neighbouring layout / paint never invalidates a row. */
+}
+.vlist-row {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 14px;
+    margin: 0;
+    background: rgba(13, 18, 28, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    border-radius: 10px;
+    color: var(--vesper-text);
+    text-align: left;
+    cursor: pointer;
+    /* CRITICAL — fully neutralise the global focusable rule */
+    transition: none !important;
+    will-change: auto !important;
+    transform: none !important;
+    contain: layout style paint;
+    outline: none;
+}
+.vlist-row:focus,
+.vlist-row:focus-visible,
+.vlist-row[data-focused='true'] {
+    background: rgba(93, 200, 255, 0.10) !important;
+    outline: 2px solid var(--vesper-blue-bright);
+    outline-offset: -2px;
+    transform: none !important;
+    box-shadow: none !important;
+}
+.vlist-num {
+    width: 38px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--vesper-text-3);
+    letter-spacing: 0.1em;
+    text-align: right;
+    flex-shrink: 0;
+}
+.vlist-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.vlist-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--vesper-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.vlist-now {
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--vesper-text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.vlist-now-empty {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+.vlist-now-tag {
+    display: inline-block;
+    margin-right: 8px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: #ff3858;
+}

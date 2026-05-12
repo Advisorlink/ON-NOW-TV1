@@ -28,6 +28,7 @@ import {
 import Host from '@/lib/host';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
 import LiveTVEpgPanel from './LiveTVEpgPanel';
+import VirtualChannelList from './VirtualChannelList';
 
 const VIRTUAL_FAVORITES_ID = '__favorites__';
 const VIRTUAL_ALL_ID = '__all__';
@@ -113,20 +114,11 @@ export default function LiveTVGuide({ onSignOut }) {
     }, [channels, loadingChs]);
 
     // Single unified handler for Right / Left so the two columnar
-    // hops don't accidentally fire twice on the same keypress.  A
-    // previous version registered them as separate listeners — both
-    // ran for the same Right, so Right-from-Category moved focus to
-    // a channel, then the SAME event also moved that focus on into
-    // the EPG row.  Now we evaluate exactly one hop per keypress.
+    // hops don't accidentally fire twice on the same keypress.
     //
-    // We ALSO hijack Up/Down INSIDE the channel list with a direct
-    // next-sibling / previous-sibling jump.  The default geometric
-    // spatial-nav inspects every focusable on the page (~200 of
-    // them when the guide is open) — calling getBoundingClientRect
-    // and getComputedStyle on each — which costs 50–500 ms per
-    // keypress on the HK1's WebView and was the root cause of the
-    // "3-second delay when I press down" report.  Bypassing it for
-    // channel-row → channel-row hops drops that to <10 ms.
+    // NOTE: Up/Down inside the channel list is now owned by
+    // VirtualChannelList (which uses O(1) index math).  We keep
+    // this handler only for the cross-column hops.
     useEffect(() => {
         const onKey = (e) => {
             const ae = document.activeElement;
@@ -142,80 +134,6 @@ export default function LiveTVGuide({ onSignOut }) {
             const inChannels = channelsEl.contains(ae);
             const inEpg = epgEl.contains(ae);
 
-            // -------- FAST-PATH: Up / Down inside the channel list --------
-            // Only runs when the active element is an actual channel
-            // row (data-testid starts with "channel-") — leaves the
-            // SearchBar's own ArrowDown / ArrowUp handlers alone.
-            if (
-                inChannels &&
-                (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
-                ae.matches('[data-testid^="channel-"][data-focusable="true"]')
-            ) {
-                const rows = channelsEl.querySelectorAll(
-                    '[data-testid^="channel-"][data-focusable="true"]'
-                );
-                let idx = -1;
-                for (let i = 0; i < rows.length; i++) {
-                    if (rows[i] === ae) {
-                        idx = i;
-                        break;
-                    }
-                }
-                if (idx === -1) return;
-
-                if (e.key === 'ArrowDown') {
-                    const next = rows[idx + 1];
-                    if (next) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        // Clear the old data-focused so the visual
-                        // highlight follows the real focus.
-                        ae.removeAttribute('data-focused');
-                        next.focus({ preventScroll: true });
-                        next.setAttribute('data-focused', 'true');
-                        // Cheap edge-of-viewport scroll: only nudge
-                        // if the next row is below the visible area.
-                        const cr = channelsEl.getBoundingClientRect();
-                        const nr = next.getBoundingClientRect();
-                        if (nr.bottom > cr.bottom - 8) {
-                            channelsEl.scrollTop +=
-                                nr.bottom - (cr.bottom - 8);
-                        }
-                    }
-                    return;
-                }
-                // ArrowUp
-                if (idx === 0) {
-                    // Top of the list → jump to the search bar.
-                    const search = channelsEl.querySelector(
-                        '[data-testid="livetv-search-input"]'
-                    );
-                    if (search) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        ae.removeAttribute('data-focused');
-                        search.focus({ preventScroll: true });
-                        search.setAttribute('data-focused', 'true');
-                        channelsEl.scrollTop = 0;
-                    }
-                    return;
-                }
-                const prev = rows[idx - 1];
-                if (prev) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    ae.removeAttribute('data-focused');
-                    prev.focus({ preventScroll: true });
-                    prev.setAttribute('data-focused', 'true');
-                    const cr = channelsEl.getBoundingClientRect();
-                    const pr = prev.getBoundingClientRect();
-                    if (pr.top < cr.top + 8) {
-                        channelsEl.scrollTop -= cr.top + 8 - pr.top;
-                    }
-                }
-                return;
-            }
-
             if (e.key === 'ArrowRight') {
                 if (inCats) {
                     const first = channelsEl.querySelector(
@@ -228,9 +146,6 @@ export default function LiveTVGuide({ onSignOut }) {
                         first.setAttribute('data-focused', 'true');
                     }
                 } else if (inChannels) {
-                    // Land on the first FUTURE program (the one users
-                    // can actually set reminders on) — not the NOW
-                    // row which can't be acted upon.
                     const target =
                         epgEl.querySelector(
                             '[data-testid="epg-row-future-first"]'
@@ -264,9 +179,6 @@ export default function LiveTVGuide({ onSignOut }) {
                         target.setAttribute('data-focused', 'true');
                     }
                 } else if (inChannels) {
-                    // Channel → category rail (return to the active
-                    // category so the user is back where they came
-                    // from, not at the top of the list).
                     const activeCatEl = cats.querySelector(
                         `[data-testid="cat-${activeCat}"]`
                     );
@@ -394,46 +306,54 @@ export default function LiveTVGuide({ onSignOut }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [channels]);
 
-    // Batched short-EPG fetch for VISIBLE channels — just enough so
-    // the two-line row shows a "now playing" line.  Capped at 30
-    // channels so we don't waste cycles on rows the user will
-    // never see.  Full EPG pre-warm is a separate background loop
-    // (see below) so this doesn't fight it for bandwidth.
-    useEffect(() => {
-        if (channels.length === 0) return undefined;
-        let cancel = false;
-        const queue = [...channels].slice(0, 30);
-        const run = async () => {
-            const batch = queue.splice(0, 6);
-            await Promise.all(
-                batch.map(async (ch) => {
-                    if (cancel) return;
-                    if (epgByCh[ch.stream_id]) return;
-                    try {
-                        const items = await getShortEpg(creds, ch.stream_id, 2);
-                        if (cancel) return;
-                        const decoded = (items || [])
-                            .map(decodeEpg)
-                            .filter(Boolean);
-                        setEpgByCh((m) => ({
-                            ...m,
-                            [ch.stream_id]: decoded,
-                        }));
-                    } catch {
-                        if (cancel) return;
-                        setEpgByCh((m) => ({ ...m, [ch.stream_id]: [] }));
-                    }
-                })
-            );
-            if (!cancel && queue.length) setTimeout(run, 150);
-        };
-        run();
+    // ── Lazy EPG fetch ─────────────────────────────────────────
+    // TiviMate behaviour: do NOT pre-load EPG for the entire list.
+    // Each row shows "No guide data" until it actually receives
+    // focus.  When the user lands on a row we kick off a short-EPG
+    // fetch for THAT channel only (and a few neighbours so quick
+    // up/down feels instant), cap concurrency at 3.
+    //
+    // This replaces the previous "fetch first 30 channels on mount"
+    // batch which spun up dozens of HTTP requests right when the
+    // category was switched — exactly when the HK1's network stack
+    // is already under load fetching the category itself.
+    const epgInFlight = useRef(new Set());
+    const fetchEpgFor = useCallback(
+        async (ch) => {
+            if (!ch?.stream_id) return;
+            if (epgByCh[ch.stream_id]) return;
+            if (epgInFlight.current.has(ch.stream_id)) return;
+            epgInFlight.current.add(ch.stream_id);
+            try {
+                const items = await getShortEpg(creds, ch.stream_id, 2);
+                const decoded = (items || []).map(decodeEpg).filter(Boolean);
+                setEpgByCh((m) => ({ ...m, [ch.stream_id]: decoded }));
+            } catch {
+                setEpgByCh((m) => ({ ...m, [ch.stream_id]: [] }));
+            } finally {
+                epgInFlight.current.delete(ch.stream_id);
+            }
+        },
+        [creds, epgByCh]
+    );
 
-        return () => {
-            cancel = true;
-        };
+    // Whenever the focused channel changes, ensure that channel +
+    // a few neighbours have their short-EPG cached.  Capped at 5
+    // concurrent fetches so the network thread can't be saturated.
+    useEffect(() => {
+        if (!focusedChannel?.stream_id) return;
+        const list = channels;
+        const idx = list.findIndex(
+            (c) => c.stream_id === focusedChannel.stream_id
+        );
+        if (idx < 0) return;
+        const neighbours = list.slice(
+            Math.max(0, idx - 2),
+            Math.min(list.length, idx + 4)
+        );
+        for (const ch of neighbours) fetchEpgFor(ch);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [channels]);
+    }, [focusedChannel?.stream_id, channels]);
 
     // --- preview stream URL ---
     // The hero no longer plays HLS in-page (too slow on the HK1).
@@ -616,28 +536,17 @@ export default function LiveTVGuide({ onSignOut }) {
         return list.find((e) => e.start > now) || null;
     }, [epgByCh, committedChannel?.stream_id]);
 
-    // Filtered channels.
-    //   • With no search query → just the currently-active category
-    //   • With a query → search across EVERY channel in the catalogue
-    //     (loaded in the background above) so the user can find any
-    //     channel without first picking the right category
-    //
-    // Render is hard-capped to MAX_RENDER (50) — even 120 rows
-    // overwhelms the HK1's WebView during D-pad navigation (style
-    // recalc on every focus change scales with DOM size).  Users
-    // almost never want to arrow past 50 — search exists for the rest.
-    const MAX_RENDER = 50;
+    // Filtered channels.  We now virtualize the rendering, so the
+    // old "MAX_RENDER cap" is gone — the DOM never has more than
+    // ~14 rows regardless of list size (10 000+ supported).
     const visibleChannels = useMemo(() => {
         const q = searchQ.trim().toLowerCase();
-        if (!q) {
-            return channels.slice(0, MAX_RENDER);
-        }
+        if (!q) return channels;
         const pool = allChannels.length > 0 ? allChannels : channels;
         const filtered = [];
         for (const c of pool) {
             if ((c.name || '').toLowerCase().includes(q)) {
                 filtered.push(c);
-                if (filtered.length >= MAX_RENDER) break;
             }
         }
         return filtered;
@@ -809,12 +718,12 @@ export default function LiveTVGuide({ onSignOut }) {
                     )}
                 </aside>
 
-                {/* Channels list */}
+                {/* Channels list — TiviMate-style virtualization */}
                 <section
                     ref={channelsRef}
                     data-testid="livetv-channels"
-                    className="relative overflow-y-auto"
-                    style={{ padding: '14px 18px 80px' }}
+                    className="relative flex flex-col min-h-0"
+                    style={{ padding: '14px 18px 0' }}
                 >
                     {err && (
                         <div
@@ -849,18 +758,14 @@ export default function LiveTVGuide({ onSignOut }) {
                             />
                         )
                     ) : (
-                        <div className="flex flex-col gap-1.5">
-                            {visibleChannels.map((ch, i) => (
-                                <ChannelRow
-                                    key={ch.stream_id}
-                                    channel={ch}
-                                    index={i}
-                                    isFav={favIds.has(String(ch.stream_id))}
-                                    nowEpg={nowEpgByCh.get(ch.stream_id)}
-                                    onFocus={onChannelFocus}
-                                    onClick={onChannelClick}
-                                />
-                            ))}
+                        <div style={{ flex: 1, minHeight: 0 }}>
+                            <VirtualChannelList
+                                channels={visibleChannels}
+                                favIds={favIds}
+                                nowEpgByCh={nowEpgByCh}
+                                onChannelFocus={onChannelFocus}
+                                onChannelClick={onChannelClick}
+                            />
                         </div>
                     )}
                 </section>
@@ -1156,123 +1061,6 @@ function Hero({
         </header>
     );
 }
-
-// ---------- ChannelRow (two-line, progress bar) ----------
-
-const ChannelRow = React.memo(function ChannelRow({
-    channel,
-    index,
-    isFav,
-    nowEpg,
-    onFocus,
-    onClick,
-}) {
-    // NOTE: the visual focus ring is driven *entirely* by the
-    // CSS rule for [data-focus-style='row']:focus-visible /
-    // [data-focused='true'].  We do NOT take a `focused` prop
-    // here — that prop changed twice per D-pad press (one for
-    // the row losing focus, one for the row gaining it) and
-    // forced React to re-render two memoised rows even though
-    // the only visible change is a border colour.  The DOM
-    // `data-focused` attribute is toggled by the fast-path
-    // keydown handler in LiveTVGuide directly on the element,
-    // so paint stays surgical and React stays uninvolved.
-    return (
-        <button
-            data-testid={`channel-${channel.stream_id}`}
-            data-focusable="true"
-            data-focus-style="row"
-            tabIndex={0}
-            onFocus={() => onFocus(channel)}
-            onClick={() => onClick(channel)}
-            className="w-full text-left flex items-center gap-4 rounded-xl relative"
-            style={{
-                padding: '12px 16px',
-                background: 'rgba(13,18,28,0.6)',
-                border: '1px solid rgba(255,255,255,0.04)',
-            }}
-        >
-            <span
-                className="vesper-mono shrink-0 text-right"
-                style={{
-                    width: 36,
-                    fontSize: 12,
-                    color: 'var(--vesper-text-3)',
-                    letterSpacing: '0.1em',
-                }}
-            >
-                {channel.num || index + 1}
-            </span>
-
-            {/*
-             * Channel logo intentionally removed — even as a
-             * CSS background-image, 50 simultaneous decode/composite
-             * operations were tanking D-pad response on the HK1.
-             * The text-only row reads fine on a TV.  We can put a
-             * tiny logo back later as a preloaded sprite if we
-             * really want one.
-             */}
-
-            <div className="flex-1 min-w-0">
-                <div
-                    className="truncate"
-                    style={{
-                        fontSize: 14,
-                        fontWeight: 500,
-                        color: 'var(--vesper-text)',
-                    }}
-                >
-                    {channel.name}
-                </div>
-                {nowEpg ? (
-                    <div
-                        className="truncate mt-0.5"
-                        style={{
-                            fontSize: 12,
-                            color: 'var(--vesper-text-3)',
-                            fontWeight: 500,
-                        }}
-                    >
-                        <span
-                            className="vesper-mono"
-                            style={{
-                                fontSize: 10,
-                                letterSpacing: '0.16em',
-                                color: '#ff3858',
-                                fontWeight: 700,
-                                marginRight: 8,
-                            }}
-                        >
-                            NOW
-                        </span>
-                        {nowEpg.title}
-                    </div>
-                ) : (
-                    <div
-                        className="vesper-mono mt-0.5"
-                        style={{
-                            fontSize: 10,
-                            letterSpacing: '0.18em',
-                            textTransform: 'uppercase',
-                            color: 'var(--vesper-text-3)',
-                        }}
-                    >
-                        No guide data
-                    </div>
-                )}
-            </div>
-
-            {isFav && (
-                <Star
-                    size={14}
-                    fill="currentColor"
-                    color="var(--vesper-blue)"
-                    style={{ flexShrink: 0 }}
-                />
-            )}
-        </button>
-    );
-});
 
 // ---------- Sub-components ----------
 

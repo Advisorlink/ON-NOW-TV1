@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Play, Info, Plus } from 'lucide-react';
-import Host from '@/lib/host';
 
 /**
  * Launcher hero billboard — mirrors V2's HeroBillboard component
@@ -25,21 +24,16 @@ import Host from '@/lib/host';
  * launcher; the user is meant to glance at it.
  */
 export default function LauncherHero({ heroes, onLaunch, onMoreInfo }) {
-    const list = Array.isArray(heroes) ? heroes : [];
-    const [idx, setIdx] = useState(0);
-    const hero = list[idx] || list[0];
+    const list = useMemo(() => (Array.isArray(heroes) ? heroes : []), [heroes]);
+    const hero = list[0];
 
-    useEffect(() => {
-        setIdx(0);
-    }, [list]);
-
-    useEffect(() => {
-        if (list.length <= 1) return undefined;
-        const period = Host.isAndroid || Host.isLowEnd ? 14000 : 9500;
-        const t = setInterval(() => setIdx((i) => (i + 1) % list.length), period);
-        return () => clearInterval(t);
-    }, [list.length]);
-
+    // Auto-rotation intentionally REMOVED.  The user repeatedly
+    // asked for the launcher to "stay exactly how I left it" —
+    // a silent carousel that cycles every 9 s violates that and
+    // creates the illusion that edits aren't sticking.  The hero
+    // now shows the FIRST featured tile and stays there until the
+    // admin pushes a save.  If we want rotation back later it can
+    // be a per-tile / global admin toggle.
     const goLaunch = useCallback(() => {
         if (hero) onLaunch?.(hero);
     }, [hero, onLaunch]);
@@ -47,13 +41,6 @@ export default function LauncherHero({ heroes, onLaunch, onMoreInfo }) {
     const goInfo = useCallback(() => {
         if (hero) onMoreInfo?.(hero);
     }, [hero, onMoreInfo]);
-
-    // Cache the previous index so the crossfade only animates the
-    // two cards involved in the transition (cheap on the HK1's GPU).
-    const prevIdxRef = useRef(0);
-    useEffect(() => {
-        prevIdxRef.current = idx;
-    }, [idx]);
 
     if (!hero) return null;
 
@@ -69,27 +56,17 @@ export default function LauncherHero({ heroes, onLaunch, onMoreInfo }) {
         <section
             data-testid="launcher-hero"
             className="relative w-full overflow-hidden"
-            style={{ height: 'clamp(380px, 58vh, 660px)' }}
+            style={{ height: 'clamp(280px, 38vh, 420px)' }}
         >
-            {list.map((h, i) => (
+            <div className="absolute inset-0">
                 <div
-                    key={h.id}
-                    aria-hidden={i !== idx}
-                    className="absolute inset-0"
+                    className="absolute inset-0 bg-cover bg-center"
                     style={{
-                        opacity: i === idx ? 1 : 0,
-                        transition: 'opacity 1000ms ease-out',
+                        backgroundImage: hero.bg ? `url(${hero.bg})` : 'none',
+                        backgroundColor: hero.tileFill || '#0B1322',
                     }}
-                >
-                    <div
-                        className="absolute inset-0 bg-cover bg-center"
-                        style={{
-                            backgroundImage: h.bg ? `url(${h.bg})` : 'none',
-                            backgroundColor: h.tileFill || '#0B1322',
-                        }}
-                    />
-                </div>
-            ))}
+                />
+            </div>
 
             {/* Bottom + left gradient overlays — copied from V2 */}
             <div
@@ -250,30 +227,8 @@ export default function LauncherHero({ heroes, onLaunch, onMoreInfo }) {
                 </div>
             </div>
 
-            {/* Carousel pagination dots — exactly like V2 (bottom right) */}
-            {list.length > 1 && (
-                <div className="absolute bottom-10 right-12 flex items-center gap-2.5 z-10">
-                    {list.map((_, i) => (
-                        <span
-                            key={i}
-                            className="block transition-all duration-500"
-                            style={{
-                                width: i === idx ? 36 : 8,
-                                height: 3,
-                                borderRadius: 2,
-                                background:
-                                    i === idx
-                                        ? 'var(--vesper-blue)'
-                                        : 'rgba(255,255,255,0.22)',
-                                boxShadow:
-                                    i === idx
-                                        ? '0 0 16px var(--vesper-blue-glow)'
-                                        : 'none',
-                            }}
-                        />
-                    ))}
-                </div>
-            )}
+            {/* Pagination dots intentionally removed — no auto-rotation
+                means there's nothing to paginate through. */}
         </section>
     );
 }

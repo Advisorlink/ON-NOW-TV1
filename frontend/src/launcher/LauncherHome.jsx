@@ -77,6 +77,14 @@ export default function LauncherHome() {
     useEffect(() => {
         refetchTiles();
 
+        // Edits should ONLY appear when explicitly saved.  We
+        // refetch on:
+        //   • mount
+        //   • the launcher tab regaining visibility (alt-tab back)
+        //   • a same-window CustomEvent from the admin portal
+        //   • a cross-tab `storage` event (admin in another tab)
+        // No polling — that's what made the user feel like the
+        // launcher was "cycling" on its own.
         const onVis = () => {
             if (document.visibilityState === 'visible') refetchTiles();
         };
@@ -85,16 +93,12 @@ export default function LauncherHome() {
             if (e.key === 'onnow-launcher:tick') refetchTiles();
         };
 
-        const id = setInterval(refetchTiles, 8000);
         document.addEventListener('visibilitychange', onVis);
         window.addEventListener('focus', refetchTiles);
         window.addEventListener('onnow-launcher:tiles-updated', onUpdate);
-        // Cross-tab signal: admin writes to localStorage on save,
-        // launcher tabs catch the storage event and refetch.
         window.addEventListener('storage', onStorage);
 
         return () => {
-            clearInterval(id);
             document.removeEventListener('visibilitychange', onVis);
             window.removeEventListener('focus', refetchTiles);
             window.removeEventListener('onnow-launcher:tiles-updated', onUpdate);
