@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Tv, Loader2, Lock, User } from 'lucide-react';
-import { authenticate, saveCreds } from '@/lib/livetv';
+import { authenticate, saveCreds, getDefaults } from '@/lib/livetv';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
 
 /**
  * Live TV credentials screen.  DNS is hidden — we only ask for
  * username + password.  On success we persist creds and the parent
- * page swaps in <LiveTVGuide />.
+ * page swaps in <LiveTVGuide />.  Form is pre-filled from
+ * LIVETV_DEFAULT_USERNAME / LIVETV_DEFAULT_PASSWORD (backend/.env)
+ * so re-installs don't require re-typing.
  */
 export default function LiveTVLogin({ onAuthed }) {
     useSpatialFocus();
@@ -14,6 +16,21 @@ export default function LiveTVLogin({ onAuthed }) {
     const [password, setPassword] = useState('');
     const [busy, setBusy] = useState(false);
     const [err, setErr] = useState(null);
+
+    // Pre-fill once on mount (only if still empty — never overwrite
+    // what the user is in the middle of typing).
+    useEffect(() => {
+        let cancel = false;
+        (async () => {
+            const d = await getDefaults();
+            if (cancel || !d) return;
+            setUsername((u) => u || d.username);
+            setPassword((p) => p || d.password);
+        })();
+        return () => {
+            cancel = true;
+        };
+    }, []);
 
     const submit = async (e) => {
         e?.preventDefault?.();

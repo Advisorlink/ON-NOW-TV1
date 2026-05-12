@@ -927,6 +927,9 @@ async def livetv_config():
     but a TV box on a residential IP can use it to talk to Xtream
     directly when our datacentre IP is blocked by the provider's
     anti-scraping layer.  Returns 503 when no host is configured.
+
+    Optionally bundles pre-filled default credentials so the user
+    doesn't have to type them after re-installing.
     """
     if not LIVETV_HOST:
         raise HTTPException(503, "Live TV not configured")
@@ -935,6 +938,8 @@ async def livetv_config():
         "host": LIVETV_HOST,
         "port": LIVETV_PORT,
         "base": _livetv_base(),
+        "defaultUsername": os.environ.get("LIVETV_DEFAULT_USERNAME", ""),
+        "defaultPassword": os.environ.get("LIVETV_DEFAULT_PASSWORD", ""),
     }
 
 

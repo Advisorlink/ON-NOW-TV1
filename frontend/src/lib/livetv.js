@@ -79,8 +79,27 @@ let _hostCache = null;
 export async function getHost() {
     if (_hostCache) return _hostCache;
     const res = await axios.get(`${API}/config`, { timeout: 8000 });
-    _hostCache = res.data; // {scheme, host, port, base}
+    _hostCache = res.data; // {scheme, host, port, base, defaultUsername, defaultPassword}
     return _hostCache;
+}
+
+/**
+ * Server-provided default credentials (hidden from UI source code,
+ * lives in backend/.env).  Returned only if configured.
+ */
+export async function getDefaults() {
+    try {
+        const c = await getHost();
+        if (c?.defaultUsername && c?.defaultPassword) {
+            return {
+                username: c.defaultUsername,
+                password: c.defaultPassword,
+            };
+        }
+    } catch {
+        /* ignore */
+    }
+    return null;
 }
 
 // -------- low-level: hit Xtream direct from the box ----------
