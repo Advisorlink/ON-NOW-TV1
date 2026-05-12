@@ -17,6 +17,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api/livetv`;
 
 const KEY_CREDS = 'onnowtv-livetv-creds-v1';
 const KEY_FAVS = 'onnowtv-livetv-favs-v1';
+const KEY_REMINDERS = 'onnowtv-livetv-reminders-v1';
 
 // -------- credentials ----------
 export function getCreds() {
@@ -43,8 +44,7 @@ export function clearCreds() {
 }
 
 // -------- favorites ----------
-export function getFavorites() {
-    try {
+export function getFavorites() {    try {
         const raw = localStorage.getItem(KEY_FAVS);
         const a = raw ? JSON.parse(raw) : [];
         return Array.isArray(a) ? a : [];
@@ -71,6 +71,59 @@ export function toggleFavorite(channel) {
             num: channel.num,
         });
     localStorage.setItem(KEY_FAVS, JSON.stringify(list));
+    return list;
+}
+
+// -------- reminders ----------
+// A reminder ties a future EPG entry to its channel.  Stored as
+// {id, streamId, channelName, channelIcon, title, start, end}.
+// Background tick (in LiveTV page) fires a toast / native intent
+// 1 min before `start`.
+function _reminderId(streamId, start) {
+    return `${streamId}:${start}`;
+}
+
+export function getReminders() {
+    try {
+        const raw = localStorage.getItem(KEY_REMINDERS);
+        const a = raw ? JSON.parse(raw) : [];
+        return Array.isArray(a) ? a : [];
+    } catch {
+        return [];
+    }
+}
+
+export function isReminderSet(streamId, start) {
+    const id = _reminderId(streamId, start);
+    return getReminders().some((r) => r.id === id);
+}
+
+export function toggleReminder(channel, program) {
+    if (!channel || !program?.start) return getReminders();
+    const id = _reminderId(channel.stream_id, program.start);
+    const list = getReminders().filter((r) => r.id !== id);
+    if (list.length === getReminders().length) {
+        // not present → add
+        list.push({
+            id,
+            streamId: channel.stream_id,
+            channelName: channel.name,
+            channelIcon: channel.stream_icon || '',
+            title: program.title || '',
+            description: program.description || '',
+            start: program.start,
+            end: program.end,
+        });
+    }
+    // Clean out any reminders for past programs.
+    const fresh = list.filter((r) => r.end > Date.now() - 60_000);
+    localStorage.setItem(KEY_REMINDERS, JSON.stringify(fresh));
+    return fresh;
+}
+
+export function pruneReminders() {
+    const list = getReminders().filter((r) => r.end > Date.now() - 60_000);
+    localStorage.setItem(KEY_REMINDERS, JSON.stringify(list));
     return list;
 }
 

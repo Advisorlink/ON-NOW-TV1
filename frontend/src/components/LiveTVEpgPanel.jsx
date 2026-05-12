@@ -1,17 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, CalendarDays } from 'lucide-react';
-import { getCreds, getFullEpg, decodeEpg } from '@/lib/livetv';
+import { Loader2, CalendarDays, Bell, BellRing, Check } from 'lucide-react';
+import {
+    getCreds,
+    getFullEpg,
+    decodeEpg,
+    toggleReminder,
+    isReminderSet,
+    getReminders,
+} from '@/lib/livetv';
 
 /**
  * Vertical EPG side panel for the focused channel.
  *
- * Fetches the full day's schedule the moment a channel becomes
- * focused, highlights the currently-airing program, and auto-scrolls
- * to make it the first visible row.  The whole panel is read-only
- * for now — reminders / catchup come later.
+ * Each row is now D-pad-focusable — pressing OK on a future program
+ * sets a reminder (toggle).  The reminder is stored in localStorage
+ * and fires a toast 1 min before air via the parent LiveTV page.
  */
 export default function LiveTVEpgPanel({ channel }) {
-    const [items, setItems] = useState(null); // null = loading, [] = none
+    const [items, setItems] = useState(null);
+    const [reminders, setReminders] = useState(() => getReminders());
     const listRef = useRef(null);
 
     useEffect(() => {
@@ -43,13 +50,11 @@ export default function LiveTVEpgPanel({ channel }) {
         };
     }, [channel?.stream_id]);
 
-    // Locate "now playing" + auto-scroll to it.
     const nowIndex = useMemo(() => {
         if (!items || items.length === 0) return -1;
         const now = Date.now();
         const i = items.findIndex((e) => e.start <= now && e.end >= now);
         if (i >= 0) return i;
-        // Otherwise the first one in the future.
         return items.findIndex((e) => e.start > now);
     }, [items]);
 
@@ -58,9 +63,6 @@ export default function LiveTVEpgPanel({ channel }) {
         const scroller = listRef.current;
         const row = scroller.querySelector(`[data-epg-row="${nowIndex}"]`);
         if (row) {
-            // Scope the scroll to THIS scroller — `scrollIntoView` walks
-            // up the ancestor chain and would otherwise yank the whole
-            // page sideways.
             const scrollerRect = scroller.getBoundingClientRect();
             const rowRect = row.getBoundingClientRect();
             scroller.scrollTop += rowRect.top - scrollerRect.top - 12;
@@ -87,7 +89,6 @@ export default function LiveTVEpgPanel({ channel }) {
         return d.toLocaleDateString([], { weekday: 'long' });
     };
 
-    // Group items by calendar day for sticky day headers.
     const grouped = useMemo(() => {
         if (!items) return null;
         const out = [];
@@ -102,6 +103,13 @@ export default function LiveTVEpgPanel({ channel }) {
         });
         return out;
     }, [items]);
+
+    const handleRowClick = (item) => {
+        // Only future programs can have reminders.
+        if (!channel || item.start <= Date.now()) return;
+        const next = toggleReminder(channel, item);
+        setReminders(next);
+    };
 
     return (
         <aside
@@ -214,6 +222,16 @@ export default function LiveTVEpgPanel({ channel }) {
                                 item={g.item}
                                 nowIndex={nowIndex}
                                 fmtTime={fmtTime}
+                                onSelect={() => handleRowClick(g.item)}
+                                reminderSet={
+                                    channel
+                                        ? isReminderSet(
+                                              channel.stream_id,
+                                              g.item.start
+                                          )
+                                        : false
+                                }
+                                reminders={reminders}
                             />
                         )
                     )
@@ -223,9 +241,17 @@ export default function LiveTVEpgPanel({ channel }) {
     );
 }
 
-function EpgRow({ item, index, nowIndex, fmtTime }) {
+function EpgRow({
+    item,
+    index,
+    nowIndex,
+    fmtTime,
+    onSelect,
+    reminderSet,
+}) {
     const isNow = index === nowIndex;
     const isPast = item.end < Date.now() && !isNow;
+    const isFuture = item.start > Date.now();
     const pct = isNow
         ? Math.min(
               100,
@@ -233,17 +259,28 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
           )
         : 0;
     return (
-        <div
+        <button
             data-epg-row={index}
-            className="relative rounded-lg mb-1.5 px-3 py-2.5"
+            data-testid={`epg-row-${index}`}
+            data-focusable="true"
+            data-focus-style="pill"
+            tabIndex={0}
+            onClick={onSelect}
+            disabled={isPast}
+            className="w-full text-left relative rounded-lg mb-1.5 px-3 py-2.5"
             style={{
                 background: isNow
                     ? 'linear-gradient(90deg, rgba(93,200,255,0.22) 0%, rgba(93,200,255,0.06) 100%)'
+                    : reminderSet
+                    ? 'linear-gradient(90deg, rgba(255,196,80,0.16) 0%, rgba(255,196,80,0.03) 100%)'
                     : 'rgba(255,255,255,0.045)',
                 border: isNow
                     ? '1px solid rgba(93,200,255,0.55)'
+                    : reminderSet
+                    ? '1px solid rgba(255,196,80,0.5)'
                     : '1px solid rgba(255,255,255,0.08)',
                 opacity: isPast ? 0.55 : 1,
+                cursor: isFuture ? 'pointer' : 'default',
             }}
         >
             <div className="flex items-baseline gap-3">
@@ -254,6 +291,8 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
                         letterSpacing: '0.1em',
                         color: isNow
                             ? 'var(--vesper-blue-bright)'
+                            : reminderSet
+                            ? '#ffd28a'
                             : 'var(--vesper-text-2)',
                         width: 44,
                         fontWeight: 600,
@@ -263,19 +302,29 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
                 </span>
                 <div className="flex-1 min-w-0">
                     <div
+                        className="flex items-center gap-2"
                         style={{
                             fontSize: 13,
                             fontWeight: isNow ? 700 : 600,
                             lineHeight: 1.3,
-                            color: isNow
-                                ? 'var(--vesper-text)'
-                                : 'var(--vesper-text)',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
+                            color: 'var(--vesper-text)',
                         }}
                     >
-                        {item.title || '—'}
+                        <span
+                            className="truncate"
+                            style={{ flex: 1, minWidth: 0 }}
+                        >
+                            {item.title || '—'}
+                        </span>
+                        {reminderSet && (
+                            <BellRing
+                                size={12}
+                                strokeWidth={2}
+                                fill="currentColor"
+                                color="#ffd28a"
+                                style={{ flexShrink: 0 }}
+                            />
+                        )}
                     </div>
                     {isNow && (
                         <div
@@ -289,6 +338,33 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
                             }}
                         >
                             ● On now
+                        </div>
+                    )}
+                    {isFuture && !reminderSet && (
+                        <div
+                            className="vesper-mono mt-1 flex items-center gap-1"
+                            style={{
+                                fontSize: 9,
+                                letterSpacing: '0.2em',
+                                textTransform: 'uppercase',
+                                color: 'var(--vesper-text-3)',
+                            }}
+                        >
+                            <Bell size={9} strokeWidth={2} /> OK to remind
+                        </div>
+                    )}
+                    {isFuture && reminderSet && (
+                        <div
+                            className="vesper-mono mt-1 flex items-center gap-1"
+                            style={{
+                                fontSize: 9,
+                                letterSpacing: '0.2em',
+                                textTransform: 'uppercase',
+                                color: '#ffd28a',
+                                fontWeight: 700,
+                            }}
+                        >
+                            <Check size={9} strokeWidth={2.5} /> Reminder set
                         </div>
                     )}
                 </div>
@@ -307,13 +383,12 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
                             width: `${pct}%`,
                             background:
                                 'linear-gradient(90deg, var(--vesper-blue) 0%, var(--vesper-blue-bright) 100%)',
-                            boxShadow:
-                                '0 0 8px rgba(93,200,255,0.65)',
+                            boxShadow: '0 0 8px rgba(93,200,255,0.65)',
                             transition: 'width 1s linear',
                         }}
                     />
                 </div>
             )}
-        </div>
+        </button>
     );
 }

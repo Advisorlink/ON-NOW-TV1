@@ -7,7 +7,6 @@ import {
     Tv as TvIcon,
     Heart,
     Play,
-    CalendarRange,
 } from 'lucide-react';
 import {
     getCreds,
@@ -27,7 +26,6 @@ import Host from '@/lib/host';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
 import LiveTVPreview from './LiveTVPreview';
 import LiveTVEpgPanel from './LiveTVEpgPanel';
-import LiveTVEpgGrid from './LiveTVEpgGrid';
 
 const VIRTUAL_FAVORITES_ID = '__favorites__';
 
@@ -61,7 +59,6 @@ export default function LiveTVGuide({ onSignOut }) {
     const [epgByCh, setEpgByCh] = useState({}); // stream_id → [decoded short epg]
     const [refreshing, setRefreshing] = useState(false);
     const [favs, setFavs] = useState(getFavorites());
-    const [gridOpen, setGridOpen] = useState(false);
 
     // --- load categories on mount ---
     const loadCats = async () => {
@@ -311,7 +308,6 @@ export default function LiveTVGuide({ onSignOut }) {
                     focusedChannel && toggleFav(focusedChannel)
                 }
                 onPlay={() => focusedChannel && playChannel(focusedChannel)}
-                onOpenGrid={() => setGridOpen(true)}
             />
 
             {/* ===== BODY (categories | channels | EPG panel) ===== */}
@@ -428,22 +424,6 @@ export default function LiveTVGuide({ onSignOut }) {
                 {/* EPG side panel — full day for focused channel */}
                 <LiveTVEpgPanel channel={focusedChannel} />
             </div>
-
-            {/* Full-screen TiviMate-style grid overlay */}
-            {gridOpen && (
-                <LiveTVEpgGrid
-                    channels={channels}
-                    categories={categories}
-                    activeCat={activeCat}
-                    focusChannel={focusedChannel}
-                    onPickChannel={(ch) => {
-                        setFocusedChannel(ch);
-                        setGridOpen(false);
-                    }}
-                    onPickCategory={(catId) => setActiveCat(catId)}
-                    onClose={() => setGridOpen(false)}
-                />
-            )}
         </div>
     );
 }
@@ -460,7 +440,6 @@ function Hero({
     onSignOut,
     onToggleFav,
     onPlay,
-    onOpenGrid,
 }) {
     const fav = channel && isFavorite(channel.stream_id);
     const fmt = (ms) => {
@@ -736,27 +715,6 @@ function Hero({
                         >
                             <Play size={16} fill="currentColor" /> Watch
                             full-screen
-                        </button>
-                        <button
-                            data-testid="livetv-open-grid"
-                            data-focusable="true"
-                            data-focus-style="pill"
-                            tabIndex={0}
-                            onClick={onOpenGrid}
-                            className="flex items-center gap-2 rounded-full font-sans font-medium"
-                            style={{
-                                height: 46,
-                                paddingLeft: 20,
-                                paddingRight: 24,
-                                fontSize: 14,
-                                background: 'rgba(255,255,255,0.08)',
-                                color: 'var(--vesper-text)',
-                                border:
-                                    '1px solid rgba(255,255,255,0.16)',
-                            }}
-                        >
-                            <CalendarRange size={16} strokeWidth={1.7} />{' '}
-                            Full Guide
                         </button>
                     </div>
                 </div>
