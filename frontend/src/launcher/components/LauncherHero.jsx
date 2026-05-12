@@ -56,7 +56,7 @@ export default function LauncherHero({ heroes, onLaunch, onMoreInfo }) {
         <section
             data-testid="launcher-hero"
             className="relative w-full overflow-hidden"
-            style={{ height: 'clamp(280px, 38vh, 420px)' }}
+            style={{ height: 'clamp(360px, 50vh, 540px)' }}
         >
             <div className="absolute inset-0">
                 <div

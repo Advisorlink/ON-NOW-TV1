@@ -199,11 +199,13 @@ export default function LauncherHome() {
                 </button>
             )}
 
-            {/* MAIN — hero on top, single horizontal app rail below.
-                NO outer vertical scroll. */}
+            {/* MAIN — hero anchored to the top, single horizontal
+                app rail PINNED to the bottom of the screen.  The
+                empty space between is intentional — apple-TV style
+                dock placement.  No vertical scroll. */}
             <main
                 data-testid="launcher-main"
-                className="absolute inset-0 flex flex-col overflow-hidden"
+                className="absolute inset-0 flex flex-col justify-between overflow-hidden"
                 style={{ paddingLeft: 76 }}
             >
                 <div className="shrink-0">
@@ -214,7 +216,7 @@ export default function LauncherHome() {
                     />
                 </div>
 
-                <div className="flex-1 min-h-0 flex items-end">
+                <div className="shrink-0">
                     <LauncherAppRail
                         tiles={railTiles}
                         onActivate={handleActivate}
