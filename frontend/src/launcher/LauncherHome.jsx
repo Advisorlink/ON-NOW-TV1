@@ -7,7 +7,7 @@ import './launcher.css';
 
 import LauncherSideRail from './components/LauncherSideRail';
 import LauncherHero from './components/LauncherHero';
-import LauncherShelf from './components/LauncherShelf';
+import LauncherAppRail from './components/LauncherAppRail';
 import ClockStatusBar from './components/ClockStatusBar';
 import NotificationToast from './components/NotificationToast';
 import ApkUpdateModal from './components/ApkUpdateModal';
@@ -16,23 +16,26 @@ import { fallbackTiles, notifications as initialNotifications } from './data/moc
 const API_BASE = `${process.env.REACT_APP_BACKEND_URL}/api/launcher`;
 
 /**
- * OnNow Launcher — V2-aligned layout.
+ * OnNow Launcher — single-rail edition.
  *
  *   ┌──────────────────────────────────────────────────────────┐
- *   │  ⌂                                                       │   ← side rail
- *   │  X     ┌─ Hero billboard (carousel, V2-style) ────────┐  │     (vertically
- *   │  ↻     │  FEATURED · STREAMING                        │  │     centred)
- *   │  🎨    │  ON NOW                                      │  │
- *   │  ⚙    │  TV V2                                       │  │
- *   │  ⏻    │  ▶ Open   ⓘ More Info   ＋ Favorite          │  │
- *   │        └─────────────────────────────────────────────┘  │
- *   │        Streaming      [tile][tile][tile][tile] ─→        │   ← V2 shelf
- *   │        Live TV        [tile][tile][tile][tile] ─→        │
- *   │        Tools          [tile][tile][tile][tile] ─→        │
+ *   │  ⌂                                                       │   ← left rail
+ *   │  X     ┌─ Hero billboard (static, V2-style) ───────────┐ │     (vertically
+ *   │  ↻     │  FEATURED · …                                 │ │     centred)
+ *   │  🎨    │  ON NOW TV V2                                 │ │
+ *   │  ⚙    │  ▶ Open    ⓘ More Info    ＋ Favorite          │ │
+ *   │  ⏻    └────────────────────────────────────────────────┘ │
+ *   │                                                          │
+ *   │        APPS                                              │
+ *   │        [NOWTV] [Music] [LIVE TV] [YouTube] [Speed] →     │   ← single L↔R rail
  *   └──────────────────────────────────────────────────────────┘
  *
- * Tiles are grouped into shelves via their `row` field (defaults
- * to "Apps").  `featured: true` tiles flow into the hero carousel.
+ *   • Hero NEVER auto-rotates.  Stays on the first `featured: true`
+ *     tile until the admin saves a change.
+ *   • There is NO vertical scroll.  All tiles fit in one horizontal
+ *     rail that scrolls left↔right.
+ *   • D-pad: hero buttons → first app tile.  Left/Right within the
+ *     rail.  Up from rail → back to hero.
  */
 export default function LauncherHome() {
     useSpatialFocus();
@@ -40,22 +43,9 @@ export default function LauncherHome() {
     const [toasts, setToasts] = useState(initialNotifications);
     const [updateTile, setUpdateTile] = useState(null);
 
-    // -------- fetch tiles from backend (with live refresh) --------
-    //
-    // The admin portal lives at /admin/launcher.  Edits there
-    // update MongoDB but the launcher itself was caching the
-    // first fetch forever — user kept asking "why doesn't my
-    // change show up?".  We now refetch:
-    //   • on mount
-    //   • every 8 seconds while the tab is visible
-    //   • whenever the tab regains visibility (alt-tab back)
-    //   • whenever any window in the same browser broadcasts
-    //     `onnow-launcher:tiles-updated` (admin emits this on save)
     const refetchTiles = useCallback(async () => {
         try {
-            const res = await fetch(`${API_BASE}/tiles`, {
-                cache: 'no-store',
-            });
+            const res = await fetch(`${API_BASE}/tiles`, { cache: 'no-store' });
             if (!res.ok) return;
             const data = await res.json();
             if (Array.isArray(data?.tiles) && data.tiles.length) {
@@ -76,15 +66,6 @@ export default function LauncherHome() {
 
     useEffect(() => {
         refetchTiles();
-
-        // Edits should ONLY appear when explicitly saved.  We
-        // refetch on:
-        //   • mount
-        //   • the launcher tab regaining visibility (alt-tab back)
-        //   • a same-window CustomEvent from the admin portal
-        //   • a cross-tab `storage` event (admin in another tab)
-        // No polling — that's what made the user feel like the
-        // launcher was "cycling" on its own.
         const onVis = () => {
             if (document.visibilityState === 'visible') refetchTiles();
         };
@@ -92,12 +73,10 @@ export default function LauncherHome() {
         const onStorage = (e) => {
             if (e.key === 'onnow-launcher:tick') refetchTiles();
         };
-
         document.addEventListener('visibilitychange', onVis);
         window.addEventListener('focus', refetchTiles);
         window.addEventListener('onnow-launcher:tiles-updated', onUpdate);
         window.addEventListener('storage', onStorage);
-
         return () => {
             document.removeEventListener('visibilitychange', onVis);
             window.removeEventListener('focus', refetchTiles);
@@ -106,47 +85,29 @@ export default function LauncherHome() {
         };
     }, [refetchTiles]);
 
-    // -------- group into shelves + heroes --------
-    //
-    // • If the tile has `featured: true` → into hero carousel.
-    //   (We default the first 3 tiles to featured when no tile is
-    //   explicitly marked, so the hero never starts empty.)
-    // • Otherwise stick it on its `row` (or "Apps" fallback).
-    const { heroes, shelves } = useMemo(() => {
-        const flagged = tiles.filter((t) => t.featured);
-        const featured = flagged.length > 0 ? flagged : tiles.slice(0, 3);
-        const heroSet = new Set(featured.map((t) => t.id));
-
-        const rowMap = new Map();
-        for (const t of tiles) {
-            const row = (t.row || 'Apps').trim() || 'Apps';
-            if (!rowMap.has(row)) rowMap.set(row, []);
-            rowMap.get(row).push(t);
-        }
-
-        const shelfList = [];
-        for (const [row, items] of rowMap.entries()) {
-            // Featured tiles still appear on their shelf too — that
-            // way the user can launch them from the row even while
-            // they're cycling through the hero.
-            shelfList.push({
-                id: row.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-                title: row,
-                eyebrow: 'FOR YOU',
-                tiles: items,
-            });
-        }
-
-        return {
-            heroes: featured.map((t) => ({
+    // Hero shows the first `featured: true` tile.  If none, falls
+    // back to the first tile so the hero is never empty.
+    const heroes = useMemo(() => {
+        const featured = tiles.filter((t) => t.featured);
+        if (featured.length > 0) {
+            return featured.slice(0, 1).map((t) => ({
                 ...t,
-                eyebrow:
-                    t.eyebrow || (t.row ? `FEATURED · ${t.row.toUpperCase()}` : 'FEATURED'),
+                eyebrow: t.eyebrow || 'FEATURED',
                 tags: t.synopsisHighlights || [],
-            })),
-            shelves: shelfList,
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+            }));
+        }
+        return tiles.slice(0, 1).map((t) => ({
+            ...t,
+            eyebrow: t.eyebrow || 'FEATURED',
+            tags: t.synopsisHighlights || [],
+        }));
+    }, [tiles]);
+
+    // Sorted tiles for the rail — exactly what `order` says.
+    const railTiles = useMemo(() => {
+        return [...tiles].sort(
+            (a, b) => (a.order ?? 99) - (b.order ?? 99)
+        );
     }, [tiles]);
 
     const handleActivate = useCallback((tile) => {
@@ -159,7 +120,6 @@ export default function LauncherHome() {
             setUpdateTile(tile);
             return;
         }
-        // Try native bridge → launch by package name.
         try {
             const bridge =
                 (typeof window !== 'undefined' && window.OnNowLauncher) ||
@@ -170,15 +130,14 @@ export default function LauncherHome() {
                 return;
             }
         } catch (_e) {
-            /* fall through */
+            /* ignore */
         }
         // eslint-disable-next-line no-console
         console.log('[launcher] activate', tile.id, tile.targetPackage);
     }, []);
 
     const handleFocus = useCallback(() => {
-        // Hero carousel is on auto-rotate; tile focus no longer
-        // controls hero backdrop (that would fight the rotation).
+        /* hero is static — focus changes do not alter the hero */
     }, []);
 
     const dismissToast = useCallback(
@@ -186,19 +145,10 @@ export default function LauncherHome() {
         []
     );
 
-    // -------- rail actions --------
     const [themeIdx, setThemeIdx] = useState(0);
-    const handleRailAction = useCallback(
-        (action) => {
-            if (action === 'theme') {
-                setThemeIdx((i) => (i + 1) % 3);
-            }
-        },
-        []
-    );
-
-    // Theme variants — small palette swing, keeps the same V2
-    // visual language but lets the user change the background tint.
+    const handleRailAction = useCallback((action) => {
+        if (action === 'theme') setThemeIdx((i) => (i + 1) % 3);
+    }, []);
     const themeBg = ['#06080F', '#0A1828', '#13091F'][themeIdx % 3];
 
     const { isFs, toggle: toggleFs } = useFullscreen();
@@ -249,10 +199,11 @@ export default function LauncherHome() {
                 </button>
             )}
 
-            {/* MAIN — hero locked at the top, shelves scroll under it */}
+            {/* MAIN — hero on top, single horizontal app rail below.
+                NO outer vertical scroll. */}
             <main
                 data-testid="launcher-main"
-                className="absolute inset-0 flex flex-col"
+                className="absolute inset-0 flex flex-col overflow-hidden"
                 style={{ paddingLeft: 76 }}
             >
                 <div className="shrink-0">
@@ -263,56 +214,15 @@ export default function LauncherHome() {
                     />
                 </div>
 
-                <div
-                    data-testid="launcher-shelves-region"
-                    className="flex-1 overflow-y-auto"
-                    style={{ paddingTop: 26 }}
-                >
-                    {shelves.map((shelf) => (
-                        <LauncherShelf
-                            key={shelf.id}
-                            shelf={shelf}
-                            onActivate={handleActivate}
-                            onFocus={handleFocus}
-                        />
-                    ))}
-
-                    <footer
-                        className="flex items-center justify-between"
-                        style={{
-                            paddingLeft: 'clamp(120px, 8vw, 160px)',
-                            paddingRight: 'clamp(40px, 4.2vw, 80px)',
-                            paddingTop: 'clamp(20px, 2vw, 32px)',
-                            paddingBottom: 'clamp(24px, 2.5vw, 40px)',
-                        }}
-                    >
-                        <div
-                            className="vesper-mono"
-                            style={{
-                                fontSize: 11,
-                                color: 'var(--vesper-text-3)',
-                                letterSpacing: '0.22em',
-                                textTransform: 'uppercase',
-                            }}
-                        >
-                            ONNOW LAUNCHER · v1.0
-                        </div>
-                        <div
-                            className="vesper-mono"
-                            style={{
-                                color: 'var(--vesper-text-3)',
-                                fontSize: 11,
-                                letterSpacing: '0.22em',
-                                textTransform: 'uppercase',
-                            }}
-                        >
-                            {tiles.length} app{tiles.length === 1 ? '' : 's'} configured
-                        </div>
-                    </footer>
+                <div className="flex-1 min-h-0 flex items-end">
+                    <LauncherAppRail
+                        tiles={railTiles}
+                        onActivate={handleActivate}
+                        onFocus={handleFocus}
+                    />
                 </div>
             </main>
 
-            {/* OVERLAYS */}
             {toasts.map((n) => (
                 <NotificationToast
                     key={n.id}
