@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
     RefreshCw,
     Star,
@@ -420,6 +420,18 @@ export default function LiveTVGuide({ onSignOut }) {
         window.open(hlsUrl, '_blank', 'noopener,noreferrer');
     };
 
+    // Stable handler refs so React.memo on ChannelRow actually
+    // skips re-renders.  Without these every list re-render would
+    // hand each row a NEW function reference, defeating memoisation
+    // and tanking the TV box's scroll perf.
+    const playChannelRef = useRef(playChannel);
+    playChannelRef.current = playChannel;
+    const onChannelFocus = useCallback((ch) => setFocusedChannel(ch), []);
+    const onChannelClick = useCallback(
+        (ch) => playChannelRef.current(ch),
+        []
+    );
+
     const toggleFav = (ch) => {
         const next = toggleFavorite(ch);
         setFavs(next);
@@ -476,14 +488,45 @@ export default function LiveTVGuide({ onSignOut }) {
     //   • With a query → search across EVERY channel in the catalogue
     //     (loaded in the background above) so the user can find any
     //     channel without first picking the right category
+    //
+    // Render is hard-capped to MAX_RENDER (200) — rendering 14k DOM
+    // rows on a low-end Android TV box stalls the UI thread for
+    // multiple seconds.  Users almost never want to arrow through
+    // more than a couple hundred — search exists for the rest.
+    const MAX_RENDER = 200;
     const visibleChannels = useMemo(() => {
         const q = searchQ.trim().toLowerCase();
-        if (!q) return channels;
-        const pool =
-            allChannels.length > 0 ? allChannels : channels;
-        return pool.filter((c) =>
-            (c.name || '').toLowerCase().includes(q)
-        );
+        if (!q) {
+            return channels.slice(0, MAX_RENDER);
+        }
+        const pool = allChannels.length > 0 ? allChannels : channels;
+        const filtered = [];
+        for (const c of pool) {
+            if ((c.name || '').toLowerCase().includes(q)) {
+                filtered.push(c);
+                if (filtered.length >= MAX_RENDER) break;
+            }
+        }
+        return filtered;
+    }, [channels, allChannels, searchQ]);
+
+    // Cheap counters for the search badge — total matches & total
+    // available, computed without producing a giant array we'd then
+    // render.
+    const searchStats = useMemo(() => {
+        const q = searchQ.trim().toLowerCase();
+        if (!q) {
+            return {
+                total: channels.length,
+                matches: channels.length,
+            };
+        }
+        const pool = allChannels.length > 0 ? allChannels : channels;
+        let count = 0;
+        for (const c of pool) {
+            if ((c.name || '').toLowerCase().includes(q)) count++;
+        }
+        return { total: pool.length, matches: count };
     }, [channels, allChannels, searchQ]);
 
     // Fan-art backdrop for the hero — TMDB lookup based on the
@@ -648,12 +691,8 @@ export default function LiveTVGuide({ onSignOut }) {
                     <SearchBar
                         value={searchQ}
                         onChange={setSearchQ}
-                        resultCount={visibleChannels.length}
-                        totalCount={
-                            searchQ.trim()
-                                ? allChannels.length || channels.length
-                                : channels.length
-                        }
+                        resultCount={searchStats.matches}
+                        totalCount={searchStats.total}
                         global={!!searchQ.trim()}
                     />
 
@@ -684,8 +723,8 @@ export default function LiveTVGuide({ onSignOut }) {
                                         focusedChannel?.stream_id ===
                                         ch.stream_id
                                     }
-                                    onFocus={() => setFocusedChannel(ch)}
-                                    onClick={() => playChannel(ch)}
+                                    onFocus={onChannelFocus}
+                                    onClick={onChannelClick}
                                 />
                             ))}
                         </div>
@@ -1055,7 +1094,15 @@ function Hero({
 
 // ---------- ChannelRow (two-line, progress bar) ----------
 
-function ChannelRow({ channel, index, isFav, nowEpg, focused, onFocus, onClick }) {
+const ChannelRow = React.memo(function ChannelRow({
+    channel,
+    index,
+    isFav,
+    nowEpg,
+    focused,
+    onFocus,
+    onClick,
+}) {
     const pct =
         nowEpg && nowEpg.duration > 0
             ? Math.min(
@@ -1072,8 +1119,8 @@ function ChannelRow({ channel, index, isFav, nowEpg, focused, onFocus, onClick }
             data-focusable="true"
             data-focus-style="pill"
             tabIndex={0}
-            onFocus={onFocus}
-            onClick={onClick}
+            onFocus={() => onFocus(channel)}
+            onClick={() => onClick(channel)}
             className="w-full text-left flex items-center gap-4 rounded-xl relative"
             style={{
                 padding: '12px 16px',
@@ -1205,7 +1252,7 @@ function ChannelRow({ channel, index, isFav, nowEpg, focused, onFocus, onClick }
             )}
         </button>
     );
-}
+});
 
 // ---------- Sub-components ----------
 

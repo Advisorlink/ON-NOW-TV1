@@ -1,22 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { getCreds, saveCreds, getDefaults, getReminders, pruneReminders } from '@/lib/livetv';
+import {
+    getCreds,
+    saveCreds,
+    getDefaults,
+    pruneReminders,
+} from '@/lib/livetv';
 import LiveTVLogin from '@/components/LiveTVLogin';
 import LiveTVGuide from '@/components/LiveTVGuide';
+import LiveTVBootstrap, {
+    isBootstrapped,
+} from '@/components/LiveTVBootstrap';
 import SideNav from '@/components/SideNav';
 import { Loader2, BellRing } from 'lucide-react';
 
 /**
  * Live TV route.
  *
- * Order of operations on mount:
- *   1. If localStorage already has saved credentials → guide.
- *   2. Else, ask backend for default creds (LIVETV_DEFAULT_USERNAME /
- *      LIVETV_DEFAULT_PASSWORD in backend/.env).  If present, save
- *      them and jump straight into the guide.
- *   3. Else, render the login screen for the user to type their own.
- *
- * Also runs a "reminder tick" that pops a toast 1 min before a
- * scheduled program airs.
+ * State machine (in this order):
+ *   1) boot       — figure out if creds exist + if we've bootstrapped
+ *   2) login      — credentials screen (when no creds + no defaults)
+ *   3) bootstrap  — first-launch loader that pre-fetches everything
+ *   4) guide      — the actual app
  */
 export default function LiveTV() {
     const [tick, setTick] = useState(0);
@@ -27,14 +31,16 @@ export default function LiveTV() {
         let cancel = false;
         (async () => {
             if (getCreds()) {
-                if (!cancel) setState('guide');
+                if (!cancel) {
+                    setState(isBootstrapped() ? 'guide' : 'bootstrap');
+                }
                 return;
             }
             const d = await getDefaults();
             if (cancel) return;
             if (d?.username && d?.password) {
                 saveCreds(d.username, d.password);
-                setState('guide');
+                setState(isBootstrapped() ? 'guide' : 'bootstrap');
                 return;
             }
             setState('login');
@@ -45,8 +51,7 @@ export default function LiveTV() {
     }, [tick]);
 
     // Reminder tick: every 20 s, look for reminders whose start is
-    // within the next 60 s.  Show a toast (and on Android, fire a
-    // notification intent — TODO when libVLC bridge is extended).
+    // within the next 90 s.  Show a toast.
     useEffect(() => {
         const fired = new Set();
         const ti = setInterval(() => {
@@ -95,12 +100,18 @@ export default function LiveTV() {
     return (
         <>
             <SideNav />
-            {state === 'guide' ? (
+            {state === 'guide' && (
                 <LiveTVGuide
                     key={`guide-${tick}`}
                     onSignOut={() => setTick((t) => t + 1)}
                 />
-            ) : (
+            )}
+            {state === 'bootstrap' && (
+                <LiveTVBootstrap
+                    onDone={() => setState('guide')}
+                />
+            )}
+            {state === 'login' && (
                 <LiveTVLogin
                     key={`login-${tick}`}
                     onAuthed={() => setTick((t) => t + 1)}
