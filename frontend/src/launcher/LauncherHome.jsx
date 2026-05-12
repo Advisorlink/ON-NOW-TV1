@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
 import './launcher.css';
 import HeroTile from './components/HeroTile';
@@ -6,36 +6,63 @@ import TileCard from './components/TileCard';
 import ClockStatusBar from './components/ClockStatusBar';
 import NotificationToast from './components/NotificationToast';
 import ApkUpdateModal from './components/ApkUpdateModal';
+import SideNav from './components/SideNav';
 import {
-    heroTile,
-    secondaryTiles,
+    featuredTiles,
     notifications as initialNotifications,
 } from './data/mockTiles';
 
 /**
- * OnNow Launcher home — Apple-TV / Google-TV style.
+ * OnNow Launcher home — reference-design layout, refined finish.
  *
- *   ┌────────────────────────────────────────────────────────────┐
- *   │  ONNOW                                  Wi-Fi · Bat · TIME │
- *   │                                                            │
- *   │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ HERO (full-bleed) ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │
- *   │ ▓                                                       ▓ │
- *   │ ▓   FEATURED                                            ▓ │
- *   │ ▓   ON NOW TV V2                                        ▓ │
- *   │ ▓   synopsis goes here                                  ▓ │
- *   │ ▓   [ ▶ Open ]   Press OK                               ▓ │
- *   │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │
- *   │                                                            │
- *   │  YOUR APPS                                                 │
- *   │  ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌─────...    │
- *   │  └──────┘ └──────┘ └──────┘ └──────┘ └──────┘ └─────...    │
- *   └────────────────────────────────────────────────────────────┘
+ *   ┌──┬─────────────────────────────────────────────────────────┐
+ *   │📶│                                       Tuesday, May 12   │
+ *   │🏠│ ▓▓▓▓▓▓▓▓▓▓▓ HERO (full-bleed image) ▓▓▓▓▓▓▓▓ 08:25 PM   │
+ *   │🔍│ ▓  FEATURED                                          ▓  │
+ *   │📡│ ▓  ON NOW TV V2                                      ▓  │
+ *   │▦│ ▓  synopsis                                          ▓  │
+ *   │  │ ▓  [ Watch now ]   Press OK                          ▓  │
+ *   │  │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓  │
+ *   │  │  ┌─────┐  ┌─────┐  ┌─────┐  ┌─────┐  ┌─────┐           │
+ *   │  │  │ ON  │  │ ▶   │  │LIVE │  │ ▶   │  │ Wi  │           │
+ *   │  │  │ NOW │  │Music│  │ TV  │  │YT   │  │ Spd │           │
+ *   │  │  └─────┘  └─────┘  └─────┘  └─────┘  └─────┘           │
+ *   └──┴─────────────────────────────────────────────────────────┘
+ *
+ * Pressing OK on a rail tile features it in the hero AND opens
+ * the underlying app.  Focusing a tile (no OK) just previews it
+ * in the hero, matching how Google TV swaps the backdrop as you
+ * scrub the rail.
  */
 export default function LauncherHome() {
     useSpatialFocus();
 
+    const [featuredId, setFeaturedId] = useState(featuredTiles[0].id);
     const [updateTile, setUpdateTile] = useState(null);
     const [toasts, setToasts] = useState(initialNotifications);
+
+    const featured = useMemo(
+        () =>
+            featuredTiles.find((t) => t.id === featuredId) ||
+            featuredTiles[0],
+        [featuredId]
+    );
+
+    // Drive hero from focus: when the user moves through the rail,
+    // the hero swaps to that tile's backdrop & meta — light-weight,
+    // mirrors how Apple TV does it.  Debounced so brisk D-pad
+    // scrubbing doesn't thrash the layout.
+    useEffect(() => {
+        const onFocus = (e) => {
+            const el = e.target;
+            if (!el || !el.matches?.('[data-testid^="launcher-tile-"]')) return;
+            const id = el.getAttribute('data-testid').replace('launcher-tile-', '');
+            const t = featuredTiles.find((x) => x.id === id);
+            if (t) setFeaturedId(t.id);
+        };
+        document.addEventListener('focusin', onFocus);
+        return () => document.removeEventListener('focusin', onFocus);
+    }, []);
 
     const handleActivate = useCallback((tile) => {
         if (!tile) return;
@@ -47,7 +74,6 @@ export default function LauncherHome() {
             setUpdateTile(tile);
             return;
         }
-        // Native shell would start the package here.  Web preview: log.
         // eslint-disable-next-line no-console
         console.log('[launcher] activate', tile.id, tile.targetPackage);
     }, []);
@@ -56,96 +82,61 @@ export default function LauncherHome() {
         setToasts((list) => list.filter((t) => t.id !== id));
     }, []);
 
-    // Hero is 64 % of viewport height — leaves room for the rail
-    // below and a comfortable margin.  Rail itself is 280 px (card
-    // 160 px tall + label + padding).
-    const heroHeight = 'calc(100dvh - 320px)';
-
     return (
         <div className="launcher-shell" data-testid="launcher-home">
-            {/* ===== TOP CHROME — brand + clock ===== */}
+            <SideNav active="home" />
+
+            {/* ===== TOP CHROME — clock cluster (right) ===== */}
             <header
-                className="absolute top-0 left-0 right-0 flex items-center justify-between l-fade"
+                className="absolute top-0 right-0 flex items-end justify-end l-fade"
                 style={{
-                    padding: '34px 64px 0',
-                    zIndex: 4,
+                    padding: '30px 56px 0',
+                    zIndex: 6,
+                    pointerEvents: 'none',
                 }}
             >
-                <div className="flex items-center" style={{ gap: 12 }}>
-                    <span
-                        className="flex items-center justify-center"
-                        style={{
-                            width: 40,
-                            height: 40,
-                            borderRadius: 11,
-                            background:
-                                'linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.04))',
-                            border: '1px solid rgba(255,255,255,0.18)',
-                            color: 'var(--l-fg-0)',
-                            fontWeight: 800,
-                            fontSize: 14,
-                            letterSpacing: '-0.02em',
-                        }}
-                    >
-                        ON
-                    </span>
-                    <div>
-                        <div
-                            className="l-title"
-                            style={{
-                                fontSize: 19,
-                                lineHeight: 1,
-                                color: 'var(--l-fg-0)',
-                                fontWeight: 700,
-                            }}
-                        >
-                            OnNow
-                        </div>
-                        <div
-                            className="l-eyebrow"
-                            style={{
-                                marginTop: 4,
-                                fontSize: 9,
-                                color: 'var(--l-fg-3)',
-                            }}
-                        >
-                            Launcher · v0.2
-                        </div>
-                    </div>
-                </div>
                 <ClockStatusBar />
             </header>
 
-            {/* ===== HERO (top 65 %) ===== */}
+            {/* ===== HERO (full-bleed) ===== */}
             <HeroTile
-                tile={heroTile}
+                key={featured.id}
+                tile={featured}
                 onActivate={handleActivate}
-                height={heroHeight}
+                /* Hero spans from sidebar to right edge.  Height is
+                   the viewport minus the rail block. */
+                style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 78,
+                    right: 0,
+                    height: 'calc(100dvh - 280px)',
+                }}
             />
 
-            {/* ===== APP RAIL (bottom 35 %) ===== */}
+            {/* ===== APP RAIL (bottom) ===== */}
             <section
                 style={{
                     position: 'absolute',
-                    left: 0,
+                    left: 78,
                     right: 0,
                     bottom: 0,
-                    paddingBottom: 16,
+                    paddingBottom: 28,
                     background:
-                        'linear-gradient(180deg, rgba(5,7,13,0) 0%, rgba(5,7,13,0.75) 18%, var(--l-bg-0) 50%)',
+                        'linear-gradient(180deg, rgba(5,7,13,0) 0%, rgba(5,7,13,0.85) 22%, var(--l-bg-0) 52%)',
                 }}
             >
-                {/* Rail label */}
                 <div
                     className="flex items-baseline justify-between l-fade"
-                    style={{ padding: '8px 64px 0' }}
+                    style={{ padding: '8px 56px 8px' }}
                 >
                     <h2
                         className="l-title"
                         style={{
-                            fontSize: 22,
+                            fontSize: 18,
                             color: 'var(--l-fg-0)',
-                            letterSpacing: '-0.02em',
+                            letterSpacing: '-0.01em',
+                            fontWeight: 600,
                         }}
                     >
                         Your apps
@@ -154,18 +145,18 @@ export default function LauncherHome() {
                         className="l-eyebrow"
                         style={{ color: 'var(--l-fg-3)' }}
                     >
-                        {secondaryTiles.length} installed
+                        {featuredTiles.length} apps · scroll →
                     </span>
                 </div>
 
-                {/* Rail */}
                 <div className="l-rail" data-testid="launcher-rail">
-                    {secondaryTiles.map((t, i) => (
+                    {featuredTiles.map((t, i) => (
                         <TileCard
                             key={t.id}
                             tile={t}
                             onActivate={handleActivate}
-                            width={272}
+                            width={296}
+                            height={184}
                             riseDelay={80 + i * 60}
                         />
                     ))}

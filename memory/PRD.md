@@ -1,3 +1,40 @@
+## 2026-02-12 — OnNow Launcher v0.3 (reference-matched, elevated)
+
+User uploaded a NOWTV-style reference (`148346.jpg`) and asked to "make it like this but way nicer". Built v0.3 to match the reference *structure* and elevate the finish.
+
+**Matched the reference:**
+- Icon-only left sidebar (Wi-Fi indicator on top, then Home, Search, Live TV, All-apps icons).
+- Top-right clock cluster with date stacked above the time.
+- Full-bleed cinematic hero on the right of the sidebar with eyebrow / title / synopsis / CTA pill.
+- Bottom rail of 5 large brand-coloured app blocks (ON NOW TV, Music, LIVE TV, YouTube, Speed Test) with centred wordmarks and gold "VIP" foil ribbons on the premium ones.
+
+**Elevated above the reference:**
+- Brand tiles are diagonal **gradients** with an inner foil highlight + outer edge-glow on focus (not flat colour blocks).
+- VIP ribbon uses a **layered metallic gold gradient** with shimmer stops, not flat yellow.
+- Hero **cross-fades to the focused tile's backdrop** (Apple-TV / Google-TV behaviour).
+- Hero CTA **recolours to the focused tile's brand accent** — blue for ON NOW V2, red for Music, violet for LIVE TV, red for YouTube, cyan for Speed Test.
+- Hero title uses a subtle white→accent **clip-path gradient**, not flat colour.
+- LIVE TV tile has a **pulsing red dot** glyph; YouTube/Music render a real play-button glyph.
+- Clean Inter throughout — no serif, no editorial vibe.
+
+**New files:**
+- `/app/frontend/src/launcher/components/SideNav.jsx`
+- `/app/frontend/src/launcher/components/TileLogo.jsx` (renders all 5 brand wordmarks inline as SVG/text, sharp on TV displays)
+
+**Files rewritten:**
+- `/app/frontend/src/launcher/data/mockTiles.js` (brand gradients, accents, CTAs, VIP flags)
+- `/app/frontend/src/launcher/components/TileCard.jsx` (brand-block style)
+- `/app/frontend/src/launcher/components/HeroTile.jsx` (gradient title, per-tile accent)
+- `/app/frontend/src/launcher/components/ClockStatusBar.jsx` (stacked date / time / AM-PM)
+- `/app/frontend/src/launcher/LauncherHome.jsx` (sidebar + hero + rail + dynamic feature swap)
+- `/app/frontend/src/launcher/launcher.css` (brand-block class, foil highlights, hero scrim)
+
+Awaiting user reaction.
+
+---
+
+
+
 ## 2026-02-12 — OnNow Launcher v0.2 (modern redesign)
 
 User feedback on v0.1: "old school" — the ember/serif "luxury magazine" treatment was wrong direction. Rebuilt as Apple-TV / Google-TV style.

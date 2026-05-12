@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Wifi, BatteryFull, Signal } from 'lucide-react';
 
 /**
- * Top-right status cluster — clock, network, battery.
- * Polls the clock every 15 s (we don't need second-level precision
- * here, and a 1 s tick burns cycles on the HK1).
+ * Top-right clock cluster — date stacked above time, matching the
+ * reference design.  Polls every 15 s.
  */
 export default function ClockStatusBar() {
     const [now, setNow] = useState(() => new Date());
@@ -14,7 +12,9 @@ export default function ClockStatusBar() {
         return () => clearInterval(id);
     }, []);
 
-    const hh = String(now.getHours()).padStart(2, '0');
+    let hh = now.getHours();
+    const mer = hh >= 12 ? 'PM' : 'AM';
+    hh = ((hh + 11) % 12) + 1;
     const mm = String(now.getMinutes()).padStart(2, '0');
     const date = now.toLocaleDateString(undefined, {
         weekday: 'long',
@@ -25,42 +25,46 @@ export default function ClockStatusBar() {
     return (
         <div
             data-testid="launcher-clock"
-            className="flex items-center"
-            style={{ gap: 24 }}
+            className="flex flex-col items-end"
+            style={{ gap: 2 }}
         >
-            <div className="flex items-center" style={{ gap: 10 }}>
-                <Wifi size={16} strokeWidth={1.6} color="var(--l-fg-1)" />
-                <span className="l-meta">5 GHz</span>
-            </div>
-            <div className="flex items-center" style={{ gap: 10 }}>
-                <Signal size={16} strokeWidth={1.6} color="var(--l-fg-1)" />
-                <span className="l-meta">Excellent</span>
-            </div>
-            <div className="flex items-center" style={{ gap: 10 }}>
-                <BatteryFull size={18} strokeWidth={1.6} color="var(--l-fg-1)" />
-                <span className="l-meta">100%</span>
-            </div>
-            <div
-                className="flex items-baseline"
-                style={{ gap: 12, marginLeft: 8 }}
+            <span
+                className="l-meta"
+                style={{
+                    color: 'rgba(255,255,255,0.62)',
+                    fontSize: 13,
+                    fontWeight: 500,
+                    letterSpacing: '0.02em',
+                }}
             >
+                {date}
+            </span>
+            <span
+                className="l-title"
+                style={{
+                    fontSize: 30,
+                    color: 'var(--l-fg-0)',
+                    letterSpacing: '-0.02em',
+                    fontVariantNumeric: 'tabular-nums',
+                    lineHeight: 1,
+                    fontWeight: 700,
+                }}
+            >
+                {hh}
+                <span style={{ color: 'var(--l-accent)' }}>:</span>
+                {mm}
                 <span
-                    className="l-display"
                     style={{
-                        fontSize: 38,
-                        letterSpacing: '-0.02em',
-                        color: 'var(--l-fg-0)',
-                        fontVariantNumeric: 'tabular-nums',
+                        fontSize: 14,
+                        marginLeft: 8,
+                        color: 'rgba(255,255,255,0.55)',
+                        fontWeight: 600,
+                        letterSpacing: '0.08em',
                     }}
                 >
-                    {hh}
-                    <span style={{ color: 'var(--l-ember)' }}>:</span>
-                    {mm}
+                    {mer}
                 </span>
-            </div>
-            <div className="l-meta" style={{ marginTop: 4 }}>
-                {date}
-            </div>
+            </span>
         </div>
     );
 }
