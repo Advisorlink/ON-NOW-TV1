@@ -90,7 +90,7 @@ export default function LiveTVGuide({ onSignOut }) {
     };
 
     // After channels finish loading following an Enter on a category,
-    // jump focus to the first channel row.
+    // jump focus to the first CHANNEL ROW (NOT the search bar).
     useEffect(() => {
         if (!pendingChannelFocusRef.current) return;
         if (loadingChs) return;
@@ -98,16 +98,13 @@ export default function LiveTVGuide({ onSignOut }) {
             pendingChannelFocusRef.current = false;
             return;
         }
-        // Wait one frame so the new rows have mounted.
         const t = setTimeout(() => {
             const first = channelsRef.current?.querySelector(
-                '[data-focusable="true"]'
+                '[data-testid^="channel-"][data-focusable="true"]'
             );
             if (first) {
                 first.focus({ preventScroll: true });
                 first.setAttribute('data-focused', 'true');
-                // Make sure the channels scroller is at the top so the
-                // newly-focused first row is visible.
                 channelsRef.current.scrollTop = 0;
             }
             pendingChannelFocusRef.current = false;
@@ -115,54 +112,89 @@ export default function LiveTVGuide({ onSignOut }) {
         return () => clearTimeout(t);
     }, [channels, loadingChs]);
 
-    // Window-level interceptor: when the user presses Right while
-    // focus is on a channel row, jump them to the FIRST visible EPG
-    // row.  Spatial nav's geometric matcher is unreliable when the
-    // EPG panel is still loading or when the channel rows are taller
-    // than the corresponding EPG row stack.
+    // Single unified handler for Right / Left so the two columnar
+    // hops don't accidentally fire twice on the same keypress.  A
+    // previous version registered them as separate listeners — both
+    // ran for the same Right, so Right-from-Category moved focus to
+    // a channel, then the SAME event also moved that focus on into
+    // the EPG row.  Now we evaluate exactly one hop per keypress.
     useEffect(() => {
         const onKey = (e) => {
-            if (e.key !== 'ArrowRight') return;
             const ae = document.activeElement;
-            if (!ae || !channelsRef.current || !epgRef.current) return;
-            if (!channelsRef.current.contains(ae)) return;
-            const firstEpg = epgRef.current.querySelector(
-                '[data-focusable="true"]:not([disabled])'
+            if (!ae) return;
+            const cats = document.querySelector(
+                '[data-testid="livetv-categories"]'
             );
-            if (firstEpg) {
-                e.preventDefault();
-                e.stopPropagation();
-                firstEpg.focus({ preventScroll: true });
-                firstEpg.setAttribute('data-focused', 'true');
-            }
-        };
-        window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
-    }, []);
+            const channelsEl = channelsRef.current;
+            const epgEl = epgRef.current;
+            if (!cats || !channelsEl || !epgEl) return;
 
-    // Symmetrical interceptor for Left: from EPG → back to the
-    // currently-focused channel row (or the first one in view).
-    useEffect(() => {
-        const onKey = (e) => {
-            if (e.key !== 'ArrowLeft') return;
-            const ae = document.activeElement;
-            if (!ae || !channelsRef.current || !epgRef.current) return;
-            if (!epgRef.current.contains(ae)) return;
-            const focusedRow =
-                channelsRef.current.querySelector(
-                    `[data-testid="channel-${focusedChannel?.stream_id}"]`
-                ) ||
-                channelsRef.current.querySelector('[data-focusable="true"]');
-            if (focusedRow) {
-                e.preventDefault();
-                e.stopPropagation();
-                focusedRow.focus({ preventScroll: true });
-                focusedRow.setAttribute('data-focused', 'true');
+            const inCats = cats.contains(ae);
+            const inChannels = channelsEl.contains(ae);
+            const inEpg = epgEl.contains(ae);
+
+            if (e.key === 'ArrowRight') {
+                if (inCats) {
+                    const first = channelsEl.querySelector(
+                        '[data-testid^="channel-"][data-focusable="true"]'
+                    );
+                    if (first) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        first.focus({ preventScroll: true });
+                        first.setAttribute('data-focused', 'true');
+                    }
+                } else if (inChannels) {
+                    const firstEpg = epgEl.querySelector(
+                        '[data-focusable="true"]:not([disabled])'
+                    );
+                    if (firstEpg) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        firstEpg.focus({ preventScroll: true });
+                        firstEpg.setAttribute('data-focused', 'true');
+                    }
+                }
+                return;
+            }
+
+            if (e.key === 'ArrowLeft') {
+                if (inEpg) {
+                    const target =
+                        channelsEl.querySelector(
+                            `[data-testid="channel-${focusedChannel?.stream_id}"]`
+                        ) ||
+                        channelsEl.querySelector(
+                            '[data-testid^="channel-"][data-focusable="true"]'
+                        );
+                    if (target) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        target.focus({ preventScroll: true });
+                        target.setAttribute('data-focused', 'true');
+                    }
+                } else if (inChannels) {
+                    // Channel → category rail (return to the active
+                    // category so the user is back where they came
+                    // from, not at the top of the list).
+                    const activeCatEl = cats.querySelector(
+                        `[data-testid="cat-${activeCat}"]`
+                    );
+                    const target =
+                        activeCatEl ||
+                        cats.querySelector('[data-focusable="true"]');
+                    if (target) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        target.focus({ preventScroll: true });
+                        target.setAttribute('data-focused', 'true');
+                    }
+                }
             }
         };
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
-    }, [focusedChannel?.stream_id]);
+    }, [focusedChannel?.stream_id, activeCat]);
 
     // --- load categories on mount ---
     const loadCats = async () => {
@@ -471,7 +503,7 @@ export default function LiveTVGuide({ onSignOut }) {
     // rows on a low-end Android TV box stalls the UI thread for
     // multiple seconds.  Users almost never want to arrow through
     // more than a couple hundred — search exists for the rest.
-    const MAX_RENDER = 200;
+    const MAX_RENDER = 120;
     const visibleChannels = useMemo(() => {
         const q = searchQ.trim().toLowerCase();
         if (!q) {
@@ -487,6 +519,29 @@ export default function LiveTVGuide({ onSignOut }) {
         }
         return filtered;
     }, [channels, allChannels, searchQ]);
+
+    // Pre-compute per-row props ONCE per parent render so memoised
+    // ChannelRow children don't re-render unnecessarily.
+    //   • now-EPG lookup
+    //   • favourite-status lookup  (reading localStorage in every row
+    //     was the single biggest cause of "chunky middle column" on
+    //     the HK1 — 200 rows × localStorage.getItem per keypress.)
+    const favIds = useMemo(() => {
+        const s = new Set();
+        for (const f of favs) s.add(String(f.stream_id));
+        return s;
+    }, [favs]);
+    const nowEpgByCh = useMemo(() => {
+        const now = Date.now();
+        const out = new Map();
+        for (const ch of visibleChannels) {
+            const list = epgByCh[ch.stream_id];
+            if (!list || !list.length) continue;
+            const cur = list.find((e) => e.start <= now && e.end >= now);
+            if (cur) out.set(ch.stream_id, cur);
+        }
+        return out;
+    }, [visibleChannels, epgByCh]);
 
     // Cheap counters for the search badge — total matches & total
     // available, computed without producing a giant array we'd then
@@ -691,12 +746,8 @@ export default function LiveTVGuide({ onSignOut }) {
                                     key={ch.stream_id}
                                     channel={ch}
                                     index={i}
-                                    isFav={isFavorite(ch.stream_id)}
-                                    nowEpg={(epgByCh[ch.stream_id] || []).find(
-                                        (e) =>
-                                            e.start <= Date.now() &&
-                                            e.end >= Date.now()
-                                    )}
+                                    isFav={favIds.has(String(ch.stream_id))}
+                                    nowEpg={nowEpgByCh.get(ch.stream_id)}
                                     focused={
                                         focusedChannel?.stream_id ===
                                         ch.stream_id
