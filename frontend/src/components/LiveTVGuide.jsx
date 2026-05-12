@@ -505,19 +505,53 @@ export default function LiveTVGuide({ onSignOut }) {
     // and tanking the TV box's scroll perf.
     const playChannelRef = useRef(playChannel);
     playChannelRef.current = playChannel;
-    const onChannelFocus = useCallback((ch) => setFocusedChannel(ch), []);
+
+    // ── Debounced focus commit ─────────────────────────────────
+    // The categories column and EPG side panel feel snappy because
+    // they DON'T trigger React state on every keystroke.  The
+    // channel column, however, was calling `setFocusedChannel(ch)`
+    // on every row's `onFocus`, which re-rendered LiveTVGuide AND
+    // (props changing) all 50 ChannelRows on every D-pad press.
+    //
+    // We now mirror the EPG-panel pattern: keep the visual focus
+    // ring purely in the DOM (via `data-focused`, set by the
+    // fast-path key handler) and ONLY push `focusedChannel` into
+    // React state ~140 ms after the user stops scrolling.  No
+    // re-render mid-scroll → instant arrow response on the HK1.
+    const focusCommitTimerRef = useRef(null);
+    const onChannelFocus = useCallback((ch) => {
+        if (focusCommitTimerRef.current) {
+            clearTimeout(focusCommitTimerRef.current);
+        }
+        focusCommitTimerRef.current = setTimeout(() => {
+            setFocusedChannel(ch);
+            focusCommitTimerRef.current = null;
+        }, 140);
+    }, []);
+    useEffect(() => {
+        return () => {
+            if (focusCommitTimerRef.current) {
+                clearTimeout(focusCommitTimerRef.current);
+            }
+        };
+    }, []);
+
     const onChannelClick = useCallback((ch) => {
+        // Click → commit immediately, no debounce, then play.
+        if (focusCommitTimerRef.current) {
+            clearTimeout(focusCommitTimerRef.current);
+            focusCommitTimerRef.current = null;
+        }
         setFocusedChannel(ch);
         playChannelRef.current(ch);
     }, []);
 
-    // "Committed" channel — debounced 280 ms behind focusedChannel.
+    // "Committed" channel — debounced behind focusedChannel.
     // Everything EXPENSIVE (hero re-render, TMDB backdrop fetch,
     // full-EPG side-panel fetch & render) reads from this state
-    // instead of focusedChannel.  Fast scrolling through 30 channels
-    // produces 30 cheap state updates for the row tint, but only
-    // ONE expensive commit at the end.  This is the single biggest
-    // win for HK1 scroll perf.
+    // instead of focusedChannel.  Now that `focusedChannel` itself
+    // is debounced 140 ms (see onChannelFocus above), this only
+    // needs to ride out the cleanup tail — 100 ms is plenty.
     const [committedChannel, setCommittedChannel] = useState(null);
     useEffect(() => {
         if (!focusedChannel) {
@@ -526,7 +560,7 @@ export default function LiveTVGuide({ onSignOut }) {
         }
         const t = setTimeout(
             () => setCommittedChannel(focusedChannel),
-            280
+            100
         );
         return () => clearTimeout(t);
     }, [focusedChannel?.stream_id]); // eslint-disable-line react-hooks/exhaustive-deps
