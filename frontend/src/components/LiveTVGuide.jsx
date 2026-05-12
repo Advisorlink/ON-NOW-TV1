@@ -253,6 +253,49 @@ export default function LiveTVGuide({ onSignOut }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // Low-priority BACKGROUND EPG warmer — runs AFTER the guide is
+    // interactive (user can already browse), pre-caches full EPG for
+    // the first 80 channels using requestIdleCallback so we never
+    // block paint or input.  Caps at 1.5 MB so reminders / favourites
+    // always have storage headroom.
+    useEffect(() => {
+        if (channels.length === 0) return undefined;
+        let cancel = false;
+        // Don't start immediately — give the box a beat to settle
+        // into the guide first.
+        const startDelay = setTimeout(() => {
+            if (cancel) return;
+            const queue = [...channels].slice(0, 80);
+            const EPG_BG_BUDGET = 1_500_000; // ~1.5 MB
+            let bytes = 0;
+            const tick = async () => {
+                if (cancel) return;
+                if (bytes >= EPG_BG_BUDGET) return;
+                const ch = queue.shift();
+                if (!ch) return;
+                try {
+                    const list = await getFullEpg(creds, ch.stream_id);
+                    bytes += JSON.stringify(list).length;
+                } catch {
+                    /* ignore */
+                }
+                const next = () => tick();
+                if (typeof window.requestIdleCallback === 'function') {
+                    window.requestIdleCallback(next, { timeout: 2000 });
+                } else {
+                    setTimeout(next, 200);
+                }
+            };
+            tick();
+        }, 2500);
+
+        return () => {
+            cancel = true;
+            clearTimeout(startDelay);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [channels]);
+
     // --- load channels when active category changes ---
     useEffect(() => {
         let cancel = false;
@@ -303,17 +346,15 @@ export default function LiveTVGuide({ onSignOut }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [channels]);
 
-    // Batched short-EPG fetch for visible channels.  We pre-fetch a
-    // few items per channel so the two-line rows show "now playing"
-    // immediately rather than after focus.
-    //
-    // Same loop ALSO kicks off a background full-EPG pre-warm — the
-    // first 40 channels' full schedules get cached to localStorage
-    // so when the user opens "Full Guide" the grid is mostly hot.
+    // Batched short-EPG fetch for VISIBLE channels — just enough so
+    // the two-line row shows a "now playing" line.  Capped at 30
+    // channels so we don't waste cycles on rows the user will
+    // never see.  Full EPG pre-warm is a separate background loop
+    // (see below) so this doesn't fight it for bandwidth.
     useEffect(() => {
         if (channels.length === 0) return undefined;
         let cancel = false;
-        const queue = [...channels].slice(0, 40);
+        const queue = [...channels].slice(0, 30);
         const run = async () => {
             const batch = queue.splice(0, 6);
             await Promise.all(
@@ -336,39 +377,12 @@ export default function LiveTVGuide({ onSignOut }) {
                     }
                 })
             );
-            if (!cancel && queue.length) setTimeout(run, 120);
+            if (!cancel && queue.length) setTimeout(run, 150);
         };
         run();
 
-        // Background pre-warm of FULL EPG (separate, slower lane so
-        // it doesn't fight the short-EPG pass for bandwidth).  Uses
-        // requestIdleCallback when available so we never block UI.
-        let prewarmCancel = false;
-        const prewarmQueue = [...channels].slice(0, 40);
-        const idleRun = async () => {
-            if (prewarmCancel) return;
-            const ch = prewarmQueue.shift();
-            if (!ch) return;
-            try {
-                await getFullEpg(creds, ch.stream_id);
-            } catch {
-                /* ignore */
-            }
-            const next = () => idleRun();
-            if (typeof window.requestIdleCallback === 'function') {
-                window.requestIdleCallback(next, { timeout: 1500 });
-            } else {
-                setTimeout(next, 400);
-            }
-        };
-        // Start the pre-warm after the short-EPG pass has had a
-        // head start, so the visible "now playing" rows render fast.
-        const prewarmStart = setTimeout(idleRun, 1200);
-
         return () => {
             cancel = true;
-            prewarmCancel = true;
-            clearTimeout(prewarmStart);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [channels]);

@@ -4,7 +4,6 @@ import {
     getCreds,
     getLiveCategories,
     getLiveStreams,
-    getFullEpg,
     setCachedCategories,
     setCachedStreams,
 } from '@/lib/livetv';
@@ -92,38 +91,12 @@ export default function LiveTVBootstrap({ onDone }) {
                     }
                 }
 
-                // Pre-warm full EPG for the top 100 channels — but
-                // cap the total bytes written so we never starve
-                // future reminders / favourites of localStorage
-                // quota (typically 5 MB on Android WebView).
-                setStage('epg');
-                const epgQueue = all.slice(0, 100);
-                const EPG_BYTE_BUDGET = 2_000_000; // ~2 MB max
-                let epgBytes = 0;
-                let epgDone = 0;
-                while (epgQueue.length) {
-                    if (cancel) return;
-                    if (epgBytes >= EPG_BYTE_BUDGET) break;
-                    const batch = epgQueue.splice(0, 5);
-                    await Promise.all(
-                        batch.map(async (ch) => {
-                            try {
-                                const list = await getFullEpg(
-                                    creds,
-                                    ch.stream_id
-                                );
-                                // Rough size accounting so we stop
-                                // early once we've used our budget.
-                                epgBytes += JSON.stringify(list).length;
-                            } catch {
-                                /* ignore — individual failures are fine */
-                            }
-                        })
-                    );
-                    epgDone += batch.length;
-                    setStats((s) => ({ ...s, epg: epgDone }));
-                    await new Promise((r) => setTimeout(r, 30));
-                }
+                // EPG is INTENTIONALLY not pre-warmed here.  Doing
+                // it during bootstrap kept users staring at a loader
+                // for 1-2 extra minutes on slow boxes.  Instead the
+                // guide kicks off a low-priority background warmer
+                // after it mounts — so the app becomes interactive
+                // immediately and EPG fills in while you browse.
 
                 setStage('done');
                 markBootstrapped();
@@ -206,9 +179,9 @@ export default function LiveTVBootstrap({ onDone }) {
                         marginBottom: 28,
                     }}
                 >
-                    Pre-loading channels and the TV guide. This takes a
-                    minute or two on the first launch — after that
-                    everything will be instant.
+                    Pre-loading channels for offline use. After this
+                    one-time setup the guide is instant — the TV
+                    schedule fills in while you browse.
                 </p>
 
                 <div className="w-full flex flex-col gap-3 mb-4">
@@ -218,7 +191,6 @@ export default function LiveTVBootstrap({ onDone }) {
                         done={
                             stage === 'channels' ||
                             stage === 'indexing' ||
-                            stage === 'epg' ||
                             stage === 'done'
                         }
                         count={stats.cats}
@@ -227,25 +199,14 @@ export default function LiveTVBootstrap({ onDone }) {
                     <Step
                         label="Loading channels"
                         active={stage === 'channels'}
-                        done={
-                            stage === 'indexing' ||
-                            stage === 'epg' ||
-                            stage === 'done'
-                        }
+                        done={stage === 'indexing' || stage === 'done'}
                         count={stats.channels}
                         countLabel="channels"
                     />
                     <Step
                         label="Building the offline cache"
                         active={stage === 'indexing'}
-                        done={stage === 'epg' || stage === 'done'}
-                    />
-                    <Step
-                        label="Pre-loading TV guide"
-                        active={stage === 'epg'}
                         done={stage === 'done'}
-                        count={stats.epg}
-                        countLabel="channels"
                     />
                 </div>
 
@@ -359,7 +320,6 @@ function stageTitle(s) {
     if (s === 'categories') return 'Loading categories';
     if (s === 'channels') return 'Loading channels';
     if (s === 'indexing') return 'Building cache';
-    if (s === 'epg') return 'Loading TV guide';
     if (s === 'done') return 'All set!';
     return 'Working…';
 }
@@ -369,7 +329,6 @@ function stageDescription(s) {
     if (s === 'categories') return 'Fetching channel groups';
     if (s === 'channels') return 'Downloading the full catalogue';
     if (s === 'indexing') return 'Saving for offline';
-    if (s === 'epg') return 'Caching schedules for popular channels';
     if (s === 'done') return 'Opening guide';
     return '';
 }
