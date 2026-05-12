@@ -21,7 +21,12 @@ export default function LauncherAppRail({ tiles, onActivate, onFocus }) {
             className="relative w-full"
             style={{
                 paddingTop: 'clamp(14px, 1.4vw, 24px)',
-                paddingBottom: 'clamp(20px, 2vw, 32px)',
+                /* User wants the dock ~1 inch above the screen edge.
+                   ~80 px at 1080 p / 96 dpi.  Replace the previous
+                   tiny 20-32 px paddingBottom with a real dock
+                   margin so the tiles land at the bottom of the
+                   screen on the HK1's display. */
+                paddingBottom: 'clamp(56px, 5vh, 88px)',
             }}
         >
             <header
