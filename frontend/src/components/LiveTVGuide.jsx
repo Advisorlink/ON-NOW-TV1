@@ -64,6 +64,10 @@ export default function LiveTVGuide({ onSignOut }) {
     const [refreshing, setRefreshing] = useState(false);
     const [favs, setFavs] = useState(getFavorites());
     const [searchQ, setSearchQ] = useState('');
+    // Full catalogue used ONLY for the search bar (global search
+    // across every category).  Loaded once in the background on
+    // mount; never directly browsed in the UI.
+    const [allChannels, setAllChannels] = useState([]);
     // The channel that is CURRENTLY PLAYING in the hero preview.
     // Stays null until the user explicitly clicks a channel — that
     // way scrolling through 100 channels never spawns 100 live HLS
@@ -169,14 +173,14 @@ export default function LiveTVGuide({ onSignOut }) {
             const cats = await getLiveCategories(creds);
             setCategories(cats);
             // If we landed on Favorites but there are none, jump to
-            // the All Channels view so the user sees content
+            // the first real category so the user sees content
             // immediately on first launch.
             if (
                 activeCat === VIRTUAL_FAVORITES_ID &&
                 favs.length === 0 &&
                 cats.length > 0
             ) {
-                setActiveCat(VIRTUAL_ALL_ID);
+                setActiveCat(cats[0].category_id);
             }
         } catch (e) {
             setErr(e?.message || 'Could not load categories');
@@ -187,6 +191,27 @@ export default function LiveTVGuide({ onSignOut }) {
 
     useEffect(() => {
         loadCats();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Background prefetch of the FULL channel catalogue for global
+    // search.  Fires once on mount; result is cached for 6 h on disk
+    // by `getLiveStreams`, so a re-mount is instant.  This list is
+    // never rendered as a category — only used to power the search
+    // bar across every category at once.
+    useEffect(() => {
+        let cancel = false;
+        (async () => {
+            try {
+                const list = await getLiveStreams(creds, null);
+                if (!cancel) setAllChannels(list);
+            } catch {
+                /* swallow — search just stays scoped to active category */
+            }
+        })();
+        return () => {
+            cancel = true;
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -423,16 +448,20 @@ export default function LiveTVGuide({ onSignOut }) {
         return list.find((e) => e.start > now) || null;
     }, [epgByCh, focusedChannel?.stream_id]);
 
-    // Filtered channels (search is local-only, applies within the
-    // currently-active category — search across ALL categories would
-    // be too costly without an index).
+    // Filtered channels.
+    //   • With no search query → just the currently-active category
+    //   • With a query → search across EVERY channel in the catalogue
+    //     (loaded in the background above) so the user can find any
+    //     channel without first picking the right category
     const visibleChannels = useMemo(() => {
         const q = searchQ.trim().toLowerCase();
         if (!q) return channels;
-        return channels.filter((c) =>
+        const pool =
+            allChannels.length > 0 ? allChannels : channels;
+        return pool.filter((c) =>
             (c.name || '').toLowerCase().includes(q)
         );
-    }, [channels, searchQ]);
+    }, [channels, allChannels, searchQ]);
 
     // Fan-art backdrop for the hero — TMDB lookup based on the
     // currently-airing program title.  Debounced so flipping
@@ -554,18 +583,6 @@ export default function LiveTVGuide({ onSignOut }) {
                                 fill="currentColor"
                             />
                         }
-                    />
-                    <CategoryItem
-                        testid={`cat-${VIRTUAL_ALL_ID}`}
-                        label="All Channels"
-                        active={activeCat === VIRTUAL_ALL_ID}
-                        onClick={() => handlePickCategory(VIRTUAL_ALL_ID)}
-                        icon={
-                            <TvIcon
-                                size={14}
-                                strokeWidth={1.8}
-                            />
-                        }
                         pinned
                     />
 
@@ -609,7 +626,12 @@ export default function LiveTVGuide({ onSignOut }) {
                         value={searchQ}
                         onChange={setSearchQ}
                         resultCount={visibleChannels.length}
-                        totalCount={channels.length}
+                        totalCount={
+                            searchQ.trim()
+                                ? allChannels.length || channels.length
+                                : channels.length
+                        }
+                        global={!!searchQ.trim()}
                     />
 
                     {loadingChs ? (
@@ -1321,7 +1343,7 @@ function EmptyState({ favorites }) {
     );
 }
 
-function SearchBar({ value, onChange, resultCount, totalCount }) {
+function SearchBar({ value, onChange, resultCount, totalCount, global }) {
     const inputRef = useRef(null);
     const hasQuery = value && value.trim().length > 0;
     return (
@@ -1414,7 +1436,11 @@ function SearchBar({ value, onChange, resultCount, totalCount }) {
                     // ArrowRight & ArrowLeft mid-text are NATIVE input
                     // cursor movement — don't intercept.
                 }}
-                placeholder="Search channels in this category…"
+                placeholder={
+                    global
+                        ? 'Searching all channels…'
+                        : 'Search channels — type to search every category'
+                }
                 className="flex-1 bg-transparent outline-none px-3"
                 style={{
                     fontSize: 13,
