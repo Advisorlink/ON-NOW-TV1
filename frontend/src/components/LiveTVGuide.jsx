@@ -59,6 +59,11 @@ export default function LiveTVGuide({ onSignOut }) {
     const [epgByCh, setEpgByCh] = useState({}); // stream_id → [decoded short epg]
     const [refreshing, setRefreshing] = useState(false);
     const [favs, setFavs] = useState(getFavorites());
+    // The channel that is CURRENTLY PLAYING in the hero preview.
+    // Stays null until the user explicitly clicks a channel — that
+    // way scrolling through 100 channels never spawns 100 live HLS
+    // sessions and the UI feels light on low-end TV boxes.
+    const [playingChannel, setPlayingChannel] = useState(null);
 
     // Refs used to programmatically move D-pad focus between the
     // three columns (categories → channels → EPG).
@@ -71,6 +76,9 @@ export default function LiveTVGuide({ onSignOut }) {
     const handlePickCategory = (catId) => {
         setActiveCat(catId);
         pendingChannelFocusRef.current = true;
+        // Drop any preview from the previous category — its channel
+        // is no longer in the visible list.
+        setPlayingChannel(null);
     };
 
     // After channels finish loading following an Enter on a category,
@@ -291,24 +299,50 @@ export default function LiveTVGuide({ onSignOut }) {
     }, [channels]);
 
     // --- preview stream URL ---
+    // ONLY runs when the user has explicitly committed to a channel
+    // (via Enter on the channel row OR via the hero "Watch full-screen"
+    // sequence).  Just focusing a row does NOT start a stream.
     const [previewUrl, setPreviewUrl] = useState(null);
     useEffect(() => {
-        if (!focusedChannel?.stream_id) {
+        if (!playingChannel?.stream_id) {
             setPreviewUrl(null);
             return;
         }
-        const sid = focusedChannel.stream_id;
-        const t = setTimeout(async () => {
+        let cancelled = false;
+        const sid = playingChannel.stream_id;
+        (async () => {
             const url = await getStreamUrl(creds, sid, 'm3u8');
-            setPreviewUrl(url);
-        }, 350);
-        return () => clearTimeout(t);
+            if (!cancelled) setPreviewUrl(url);
+        })();
+        return () => {
+            cancelled = true;
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [focusedChannel?.stream_id]);
+    }, [playingChannel?.stream_id]);
+
+    // Stop the preview when the user navigates AWAY from this page
+    // entirely (component unmount handles it via cleanup above).
 
     // --- handlers ---
+    //
+    // Two-stage click model:
+    //   1) First Enter on a channel  → start the preview in the hero
+    //      (NO full-screen yet).  Lets the user audition channels
+    //      cheaply and gives the box a chance to commit to one HLS
+    //      stream instead of churning through every focused row.
+    //   2) Second Enter on the SAME channel (i.e. it's already
+    //      playing in the hero) → launch native libVLC full-screen.
     const playChannel = async (ch) => {
         if (!ch) return;
+        const same =
+            playingChannel &&
+            String(playingChannel.stream_id) === String(ch.stream_id);
+        if (!same) {
+            // Stage 1 — preview only.
+            setPlayingChannel(ch);
+            return;
+        }
+        // Stage 2 — fullscreen.
         const tsUrl = await getStreamUrl(creds, ch.stream_id, 'ts');
         const hlsUrl = await getStreamUrl(creds, ch.stream_id, 'm3u8');
         if (
@@ -386,6 +420,7 @@ export default function LiveTVGuide({ onSignOut }) {
             {/* ===== CINEMATIC HERO (full-width, video bleeds into gradient) ===== */}
             <Hero
                 channel={focusedChannel}
+                playingChannel={playingChannel}
                 previewUrl={previewUrl}
                 currentEpg={currentEpg}
                 nextEpg={nextEpg}
@@ -395,7 +430,39 @@ export default function LiveTVGuide({ onSignOut }) {
                 onToggleFav={() =>
                     focusedChannel && toggleFav(focusedChannel)
                 }
-                onPlay={() => focusedChannel && playChannel(focusedChannel)}
+                onPlay={async () => {
+                    if (!focusedChannel) return;
+                    // Hero "Watch full-screen" button: always goes
+                    // straight to libVLC native, regardless of
+                    // whether the preview is currently playing.
+                    const ch = focusedChannel;
+                    const tsUrl = await getStreamUrl(
+                        creds,
+                        ch.stream_id,
+                        'ts'
+                    );
+                    const hlsUrl = await getStreamUrl(
+                        creds,
+                        ch.stream_id,
+                        'm3u8'
+                    );
+                    if (
+                        !Host.playVideo({
+                            url: tsUrl,
+                            title: ch.name,
+                            type: 'live',
+                            poster: ch.stream_icon || '',
+                            backdrop: ch.stream_icon || '',
+                            isLive: true,
+                        })
+                    ) {
+                        window.open(
+                            hlsUrl,
+                            '_blank',
+                            'noopener,noreferrer'
+                        );
+                    }
+                }}
             />
 
             {/* ===== BODY (categories | channels | EPG panel) ===== */}
@@ -523,6 +590,7 @@ export default function LiveTVGuide({ onSignOut }) {
 
 function Hero({
     channel,
+    playingChannel,
     previewUrl,
     currentEpg,
     nextEpg,
@@ -533,6 +601,10 @@ function Hero({
     onPlay,
 }) {
     const fav = channel && isFavorite(channel.stream_id);
+    const isPreviewing =
+        playingChannel &&
+        channel &&
+        String(playingChannel.stream_id) === String(channel.stream_id);
     const fmt = (ms) => {
         if (!ms) return '';
         const d = new Date(ms);
@@ -562,9 +634,13 @@ function Hero({
                 borderBottom: '1px solid rgba(255,255,255,0.06)',
             }}
         >
-            {/* Live preview — fills the entire hero as a back layer */}
+            {/* Live preview — fills the entire hero as a back layer.
+                We only mount the <video> when the user has explicitly
+                started a preview for the *focused* channel — that way
+                browsing through channels doesn't churn HLS sessions
+                on a low-end box. */}
             <div className="absolute inset-0">
-                {previewUrl ? (
+                {previewUrl && isPreviewing ? (
                     <LiveTVPreview
                         streamUrl={previewUrl}
                         channelName={channel?.name}
@@ -577,11 +653,28 @@ function Hero({
                                 'radial-gradient(circle at 30% 40%, rgba(93,200,255,0.10) 0%, rgba(6,8,15,0) 60%), #000',
                         }}
                     >
-                        <TvIcon
-                            size={48}
-                            strokeWidth={1.4}
-                            color="rgba(255,255,255,0.16)"
-                        />
+                        {channel?.stream_icon ? (
+                            <img
+                                src={channel.stream_icon}
+                                alt=""
+                                onError={(e) =>
+                                    (e.currentTarget.style.display = 'none')
+                                }
+                                style={{
+                                    maxWidth: 180,
+                                    maxHeight: 120,
+                                    objectFit: 'contain',
+                                    opacity: 0.35,
+                                    filter: 'drop-shadow(0 6px 30px rgba(93,200,255,0.4))',
+                                }}
+                            />
+                        ) : (
+                            <TvIcon
+                                size={48}
+                                strokeWidth={1.4}
+                                color="rgba(255,255,255,0.16)"
+                            />
+                        )}
                     </div>
                 )}
             </div>
