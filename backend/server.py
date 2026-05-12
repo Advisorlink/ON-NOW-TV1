@@ -1050,6 +1050,31 @@ async def livetv_short_epg(
     return {"direct": True, "epg": []}
 
 
+@api.get("/livetv/full-epg")
+async def livetv_full_epg(
+    username: str,
+    password: str,
+    stream_id: str,
+):
+    """Return the FULL day(s) EPG for a single channel.
+
+    Xtream's `get_simple_data_table` action returns every program
+    the provider has scheduled (typically 24-72 h).  Used by the
+    vertical EPG side panel + the full-screen grid overlay.
+    """
+    if not username or not password:
+        raise HTTPException(400, "username + password required")
+    data = await _livetv_call(
+        "get_simple_data_table",
+        username=username,
+        password=password,
+        stream_id=stream_id,
+    )
+    if isinstance(data, dict):
+        return {"direct": False, "epg": data.get("epg_listings") or []}
+    return {"direct": True, "epg": []}
+
+
 
 
 # ----- App wiring ----------------------------------------------------------

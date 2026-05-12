@@ -217,6 +217,52 @@ export async function getShortEpg(creds, streamId, limit = 4) {
     return data?.epg_listings || [];
 }
 
+/**
+ * Full-day EPG for a single channel (24-72 h).  Used by the vertical
+ * EPG panel and the horizontal grid overlay.  Aggressively cached
+ * in-memory for the lifetime of the session so flipping back to a
+ * channel is instant.
+ */
+const _fullEpgCache = new Map();
+const FULL_EPG_TTL_MS = 5 * 60_000; // 5 min
+
+export async function getFullEpg(creds, streamId) {
+    const cached = _fullEpgCache.get(streamId);
+    if (cached && Date.now() - cached.t < FULL_EPG_TTL_MS) {
+        return cached.data;
+    }
+    let list = [];
+    try {
+        const r = await axios.get(`${API}/full-epg`, {
+            params: {
+                username: creds.username,
+                password: creds.password,
+                stream_id: streamId,
+            },
+            timeout: 12000,
+        });
+        if (r.data?.direct === false) list = r.data.epg || [];
+    } catch {
+        /* direct */
+    }
+    if (list.length === 0) {
+        try {
+            const data = await _directGet(creds, 'get_simple_data_table', {
+                stream_id: streamId,
+            });
+            list = data?.epg_listings || [];
+        } catch {
+            list = [];
+        }
+    }
+    _fullEpgCache.set(streamId, { t: Date.now(), data: list });
+    return list;
+}
+
+export function clearEpgCache() {
+    _fullEpgCache.clear();
+}
+
 // Xtream EPG titles + descriptions are base64-encoded.
 function _b64decode(s) {
     try {

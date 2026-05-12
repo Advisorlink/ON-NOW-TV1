@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     RefreshCw,
     Star,
@@ -6,6 +6,8 @@ import {
     LogOut,
     Tv as TvIcon,
     Heart,
+    Play,
+    CalendarRange,
 } from 'lucide-react';
 import {
     getCreds,
@@ -18,21 +20,31 @@ import {
     getFavorites,
     isFavorite,
     toggleFavorite,
+    clearEpgCache,
 } from '@/lib/livetv';
 import Host from '@/lib/host';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
 import LiveTVPreview from './LiveTVPreview';
+import LiveTVEpgPanel from './LiveTVEpgPanel';
+import LiveTVEpgGrid from './LiveTVEpgGrid';
 
 const VIRTUAL_FAVORITES_ID = '__favorites__';
 
 /**
- * TVMate-style live TV guide.
- *   Left rail   = categories (Favorites pinned at top)
- *   Center      = channel list w/ EPG "now playing" + progress bar
- *   Top hero    = live preview of focused channel + Now/Next + actions
+ * TVMate-grade live TV guide.
  *
- * D-pad navigation is handled by useSpatialFocus.  Pressing Enter on
- * a channel opens the libVLC native player full-screen.
+ *   ┌──── HERO (cinematic, full-width, video bleeds into gradient) ────┐
+ *   │  live video  ▒▒▒▒▒  channel title · NOW PLAYING + progress  ★ ⟳  │
+ *   └──────────────────────────────────────────────────────────────────┘
+ *   ┌─── categories ──┬─── channels (two-line rows) ──┬─── EPG ────────┐
+ *   │ Favorites       │  10  [logo]  CHANNEL          │ Today          │
+ *   │ UK CHANNELS     │           Now: Program ⬛⬛⬜⬜  │ 18:00 · Show A │
+ *   │ Sky Sports      │  11  [logo]  CHANNEL          │ 18:30 · Show B │
+ *   │ ...             │           Now: Program ⬛⬛⬛⬜  │ ...            │
+ *   └─────────────────┴───────────────────────────────┴────────────────┘
+ *
+ *   Pressing the "Full Guide" button → TiviMate-style horizontal grid
+ *   overlay with NOW line, 24-h ruler, channels down the side.
  */
 export default function LiveTVGuide({ onSignOut }) {
     useSpatialFocus();
@@ -45,17 +57,27 @@ export default function LiveTVGuide({ onSignOut }) {
     const [loadingChs, setLoadingChs] = useState(false);
     const [err, setErr] = useState(null);
     const [focusedChannel, setFocusedChannel] = useState(null);
-    const [epgByCh, setEpgByCh] = useState({}); // stream_id → [decoded EPG]
+    const [epgByCh, setEpgByCh] = useState({}); // stream_id → [decoded short epg]
     const [refreshing, setRefreshing] = useState(false);
     const [favs, setFavs] = useState(getFavorites());
+    const [gridOpen, setGridOpen] = useState(false);
 
     // --- load categories on mount ---
-    const loadCats = async (force = false) => {
+    const loadCats = async () => {
         setLoadingCats(true);
         setErr(null);
         try {
             const cats = await getLiveCategories(creds);
             setCategories(cats);
+            // If we landed on Favorites but there are none, jump to the
+            // first real category so the user sees content immediately.
+            if (
+                activeCat === VIRTUAL_FAVORITES_ID &&
+                favs.length === 0 &&
+                cats.length > 0
+            ) {
+                setActiveCat(cats[0].category_id);
+            }
         } catch (e) {
             setErr(e?.message || 'Could not load categories');
         } finally {
@@ -94,29 +116,61 @@ export default function LiveTVGuide({ onSignOut }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeCat, favs]);
 
-    // --- fetch EPG for focused channel ---
+    // Auto-focus the first channel when the channel list changes so
+    // the hero preview starts streaming immediately.
     useEffect(() => {
-        if (!focusedChannel?.stream_id) return undefined;
-        const sid = focusedChannel.stream_id;
-        if (epgByCh[sid]) return undefined;
-        let cancel = false;
-        (async () => {
-            try {
-                const items = await getShortEpg(creds, sid, 4);
-                if (cancel) return;
-                const decoded = (items || [])
-                    .map(decodeEpg)
-                    .filter(Boolean);
-                setEpgByCh((m) => ({ ...m, [sid]: decoded }));
-            } catch {
-                /* swallow — EPG is optional */
+        if (channels.length > 0) {
+            if (
+                !focusedChannel ||
+                !channels.find(
+                    (c) => c.stream_id === focusedChannel.stream_id
+                )
+            ) {
+                setFocusedChannel(channels[0]);
             }
-        })();
+        } else {
+            setFocusedChannel(null);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [channels]);
+
+    // Batched short-EPG fetch for visible channels.  We pre-fetch a
+    // few items per channel so the two-line rows show "now playing"
+    // immediately rather than after focus.
+    useEffect(() => {
+        if (channels.length === 0) return undefined;
+        let cancel = false;
+        const queue = [...channels].slice(0, 40);
+        const run = async () => {
+            const batch = queue.splice(0, 6);
+            await Promise.all(
+                batch.map(async (ch) => {
+                    if (cancel) return;
+                    if (epgByCh[ch.stream_id]) return;
+                    try {
+                        const items = await getShortEpg(creds, ch.stream_id, 2);
+                        if (cancel) return;
+                        const decoded = (items || [])
+                            .map(decodeEpg)
+                            .filter(Boolean);
+                        setEpgByCh((m) => ({
+                            ...m,
+                            [ch.stream_id]: decoded,
+                        }));
+                    } catch {
+                        if (cancel) return;
+                        setEpgByCh((m) => ({ ...m, [ch.stream_id]: [] }));
+                    }
+                })
+            );
+            if (!cancel && queue.length) setTimeout(run, 120);
+        };
+        run();
         return () => {
             cancel = true;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [focusedChannel?.stream_id]);
+    }, [channels]);
 
     // --- preview stream URL ---
     const [previewUrl, setPreviewUrl] = useState(null);
@@ -126,8 +180,6 @@ export default function LiveTVGuide({ onSignOut }) {
             return;
         }
         const sid = focusedChannel.stream_id;
-        // Debounce tuner switches so flipping fast through the list
-        // doesn't spam the IPTV server.
         const t = setTimeout(async () => {
             const url = await getStreamUrl(creds, sid, 'm3u8');
             setPreviewUrl(url);
@@ -139,8 +191,6 @@ export default function LiveTVGuide({ onSignOut }) {
     // --- handlers ---
     const playChannel = async (ch) => {
         if (!ch) return;
-        // Native libVLC prefers .ts for raw MPEG-TS; HTML5 preview
-        // path uses .m3u8.  Web fallback also uses .m3u8.
         const tsUrl = await getStreamUrl(creds, ch.stream_id, 'ts');
         const hlsUrl = await getStreamUrl(creds, ch.stream_id, 'm3u8');
         if (
@@ -155,23 +205,21 @@ export default function LiveTVGuide({ onSignOut }) {
         ) {
             return;
         }
-        // Web fallback: pop a new tab with the HLS URL.
         window.open(hlsUrl, '_blank', 'noopener,noreferrer');
     };
 
     const toggleFav = (ch) => {
         const next = toggleFavorite(ch);
         setFavs(next);
-        if (activeCat === VIRTUAL_FAVORITES_ID) {
-            setChannels(next);
-        }
+        if (activeCat === VIRTUAL_FAVORITES_ID) setChannels(next);
     };
 
     const refresh = async () => {
         setRefreshing(true);
         setEpgByCh({});
+        clearEpgCache();
         try {
-            await loadCats(true);
+            await loadCats();
             if (activeCat === VIRTUAL_FAVORITES_ID) {
                 setChannels(getFavorites());
             } else {
@@ -205,8 +253,7 @@ export default function LiveTVGuide({ onSignOut }) {
             : null;
         if (!list?.length) return null;
         const now = Date.now();
-        const future = list.filter((e) => e.start > now);
-        return future[0] || null;
+        return list.find((e) => e.start > now) || null;
     }, [epgByCh, focusedChannel?.stream_id]);
 
     return (
@@ -218,158 +265,28 @@ export default function LiveTVGuide({ onSignOut }) {
                 paddingLeft: 76,
             }}
         >
-            {/* === TOP HERO (live preview + meta + actions) === */}
-            <header
-                className="relative shrink-0 grid"
-                style={{
-                    height: 'clamp(280px, 32vh, 360px)',
-                    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.1fr)',
-                    gap: 0,
-                    borderBottom: '1px solid rgba(255,255,255,0.06)',
-                }}
-            >
-                {/* Preview pane */}
-                <div className="relative">
-                    {previewUrl ? (
-                        <LiveTVPreview
-                            streamUrl={previewUrl}
-                            channelName={focusedChannel?.name}
-                        />
-                    ) : (
-                        <div
-                            className="w-full h-full flex flex-col items-center justify-center gap-3"
-                            style={{ background: '#000' }}
-                        >
-                            <TvIcon
-                                size={42}
-                                strokeWidth={1.4}
-                                color="rgba(255,255,255,0.15)"
-                            />
-                            <div
-                                className="vesper-mono"
-                                style={{
-                                    fontSize: 11,
-                                    letterSpacing: '0.24em',
-                                    textTransform: 'uppercase',
-                                    color: 'var(--vesper-text-3)',
-                                }}
-                            >
-                                Select a channel to preview
-                            </div>
-                        </div>
-                    )}
-                </div>
+            {/* ===== CINEMATIC HERO (full-width, video bleeds into gradient) ===== */}
+            <Hero
+                channel={focusedChannel}
+                previewUrl={previewUrl}
+                currentEpg={currentEpg}
+                nextEpg={nextEpg}
+                refreshing={refreshing}
+                onRefresh={refresh}
+                onSignOut={signOut}
+                onToggleFav={() =>
+                    focusedChannel && toggleFav(focusedChannel)
+                }
+                onPlay={() => focusedChannel && playChannel(focusedChannel)}
+                onOpenGrid={() => setGridOpen(true)}
+            />
 
-                {/* Meta pane */}
-                <div
-                    className="relative flex flex-col p-7"
-                    style={{
-                        background:
-                            'linear-gradient(135deg, rgba(13,18,28,0.96) 0%, rgba(8,11,18,0.98) 100%)',
-                    }}
-                >
-                    <div className="flex items-start justify-between gap-4 mb-3">
-                        <div className="min-w-0">
-                            <div
-                                className="vesper-mono mb-1"
-                                style={{
-                                    fontSize: 10,
-                                    letterSpacing: '0.24em',
-                                    textTransform: 'uppercase',
-                                    color: 'var(--vesper-blue)',
-                                }}
-                            >
-                                Live TV
-                            </div>
-                            <h1
-                                className="vesper-display"
-                                style={{
-                                    fontSize: 'clamp(28px, 2.4vw, 36px)',
-                                    letterSpacing: '-0.025em',
-                                    lineHeight: 1.1,
-                                    color: 'var(--vesper-text)',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                }}
-                            >
-                                {focusedChannel?.name || 'Select a channel'}
-                            </h1>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                            <IconButton
-                                testid="livetv-refresh"
-                                onClick={refresh}
-                                title="Refresh"
-                                busy={refreshing}
-                            >
-                                <RefreshCw
-                                    size={18}
-                                    className={refreshing ? 'vesper-spin' : ''}
-                                />
-                            </IconButton>
-                            <IconButton
-                                testid="livetv-fav"
-                                onClick={() =>
-                                    focusedChannel && toggleFav(focusedChannel)
-                                }
-                                title="Toggle favourite"
-                                disabled={!focusedChannel}
-                                active={
-                                    focusedChannel &&
-                                    isFavorite(focusedChannel.stream_id)
-                                }
-                            >
-                                <Star
-                                    size={18}
-                                    fill={
-                                        focusedChannel &&
-                                        isFavorite(focusedChannel.stream_id)
-                                            ? 'currentColor'
-                                            : 'none'
-                                    }
-                                />
-                            </IconButton>
-                            <IconButton
-                                testid="livetv-signout"
-                                onClick={signOut}
-                                title="Sign out"
-                            >
-                                <LogOut size={18} />
-                            </IconButton>
-                        </div>
-                    </div>
-
-                    {/* Now / Next */}
-                    <div className="flex-1 min-h-0 flex flex-col justify-end">
-                        {currentEpg ? (
-                            <NowNext
-                                current={currentEpg}
-                                next={nextEpg}
-                            />
-                        ) : (
-                            <div
-                                className="vesper-mono"
-                                style={{
-                                    fontSize: 12,
-                                    letterSpacing: '0.18em',
-                                    textTransform: 'uppercase',
-                                    color: 'var(--vesper-text-3)',
-                                }}
-                            >
-                                {focusedChannel
-                                    ? 'No guide data for this channel'
-                                    : 'Press → to browse channels'}
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </header>
-
-            {/* === BODY (categories + channels) === */}
+            {/* ===== BODY (categories | channels | EPG panel) ===== */}
             <div
                 className="flex-1 min-h-0 grid"
-                style={{ gridTemplateColumns: '260px minmax(0,1fr)' }}
+                style={{
+                    gridTemplateColumns: '260px minmax(0,1fr) 340px',
+                }}
             >
                 {/* Categories rail */}
                 <aside
@@ -410,18 +327,13 @@ export default function LiveTVGuide({ onSignOut }) {
                     />
 
                     {loadingCats ? (
-                        <div className="flex items-center gap-2 px-3 mt-3" style={{ color: 'var(--vesper-text-3)' }}>
-                            <Loader2 className="vesper-spin" size={14} />
-                            <span className="vesper-mono" style={{ fontSize: 11, letterSpacing: '0.18em', textTransform: 'uppercase' }}>
-                                Loading…
-                            </span>
-                        </div>
+                        <RailLoading />
                     ) : (
                         categories.map((c) => (
                             <CategoryItem
                                 key={c.category_id}
                                 testid={`cat-${c.category_id}`}
-                                label={c.category_name}
+                                label={cleanCategoryName(c.category_name)}
                                 active={activeCat === c.category_id}
                                 onClick={() => setActiveCat(c.category_id)}
                             />
@@ -450,17 +362,11 @@ export default function LiveTVGuide({ onSignOut }) {
                     )}
 
                     {loadingChs ? (
-                        <div
-                            className="flex items-center gap-2 px-2 py-4"
-                            style={{ color: 'var(--vesper-text-2)' }}
-                        >
-                            <Loader2 className="vesper-spin" size={16} />
-                            <span className="vesper-mono" style={{ fontSize: 12, letterSpacing: '0.18em', textTransform: 'uppercase' }}>
-                                Loading channels…
-                            </span>
-                        </div>
+                        <RailLoading label="Loading channels…" />
                     ) : channels.length === 0 ? (
-                        <EmptyState favorites={activeCat === VIRTUAL_FAVORITES_ID} />
+                        <EmptyState
+                            favorites={activeCat === VIRTUAL_FAVORITES_ID}
+                        />
                     ) : (
                         <div className="flex flex-col gap-1.5">
                             {channels.map((ch, i) => (
@@ -469,6 +375,15 @@ export default function LiveTVGuide({ onSignOut }) {
                                     channel={ch}
                                     index={i}
                                     isFav={isFavorite(ch.stream_id)}
+                                    nowEpg={(epgByCh[ch.stream_id] || []).find(
+                                        (e) =>
+                                            e.start <= Date.now() &&
+                                            e.end >= Date.now()
+                                    )}
+                                    focused={
+                                        focusedChannel?.stream_id ===
+                                        ch.stream_id
+                                    }
                                     onFocus={() => setFocusedChannel(ch)}
                                     onClick={() => playChannel(ch)}
                                 />
@@ -476,8 +391,495 @@ export default function LiveTVGuide({ onSignOut }) {
                         </div>
                     )}
                 </section>
+
+                {/* EPG side panel — full day for focused channel */}
+                <LiveTVEpgPanel channel={focusedChannel} />
             </div>
+
+            {/* Full-screen TiviMate-style grid overlay */}
+            {gridOpen && (
+                <LiveTVEpgGrid
+                    channels={channels}
+                    focusChannel={focusedChannel}
+                    onPickChannel={(ch) => {
+                        setFocusedChannel(ch);
+                        setGridOpen(false);
+                    }}
+                    onClose={() => setGridOpen(false)}
+                />
+            )}
         </div>
+    );
+}
+
+// ---------- HERO ----------
+
+function Hero({
+    channel,
+    previewUrl,
+    currentEpg,
+    nextEpg,
+    refreshing,
+    onRefresh,
+    onSignOut,
+    onToggleFav,
+    onPlay,
+    onOpenGrid,
+}) {
+    const fav = channel && isFavorite(channel.stream_id);
+    const fmt = (ms) => {
+        if (!ms) return '';
+        const d = new Date(ms);
+        return d.toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+    };
+    const pct =
+        currentEpg?.duration > 0
+            ? Math.min(
+                  100,
+                  Math.max(
+                      0,
+                      ((Date.now() - currentEpg.start) /
+                          currentEpg.duration) *
+                          100
+                  )
+              )
+            : 0;
+
+    return (
+        <header
+            className="relative shrink-0 overflow-hidden"
+            style={{
+                height: 'clamp(320px, 38vh, 420px)',
+                borderBottom: '1px solid rgba(255,255,255,0.06)',
+            }}
+        >
+            {/* Live preview — fills the entire hero as a back layer */}
+            <div className="absolute inset-0">
+                {previewUrl ? (
+                    <LiveTVPreview
+                        streamUrl={previewUrl}
+                        channelName={channel?.name}
+                    />
+                ) : (
+                    <div
+                        className="w-full h-full flex items-center justify-center"
+                        style={{
+                            background:
+                                'radial-gradient(circle at 30% 40%, rgba(93,200,255,0.10) 0%, rgba(6,8,15,0) 60%), #000',
+                        }}
+                    >
+                        <TvIcon
+                            size={48}
+                            strokeWidth={1.4}
+                            color="rgba(255,255,255,0.16)"
+                        />
+                    </div>
+                )}
+            </div>
+
+            {/* Bleeding gradient — video tapers into the page background
+                from left to right and into the meta block at the bottom */}
+            <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                    background: `
+                        linear-gradient(90deg, rgba(6,8,15,0.92) 0%, rgba(6,8,15,0.30) 50%, rgba(6,8,15,0) 100%),
+                        linear-gradient(180deg, rgba(6,8,15,0) 30%, rgba(6,8,15,0.85) 75%, var(--vesper-bg-0) 100%)
+                    `,
+                }}
+            />
+
+            {/* Top-right action cluster */}
+            <div className="absolute top-5 right-7 z-20 flex items-center gap-2">
+                <IconButton
+                    testid="livetv-fav"
+                    onClick={onToggleFav}
+                    title="Favourite"
+                    active={fav}
+                    disabled={!channel}
+                >
+                    <Star
+                        size={18}
+                        fill={fav ? 'currentColor' : 'none'}
+                    />
+                </IconButton>
+                <IconButton
+                    testid="livetv-refresh"
+                    onClick={onRefresh}
+                    title="Refresh"
+                    busy={refreshing}
+                >
+                    <RefreshCw
+                        size={18}
+                        className={refreshing ? 'vesper-spin' : ''}
+                    />
+                </IconButton>
+                <IconButton
+                    testid="livetv-signout"
+                    onClick={onSignOut}
+                    title="Sign out"
+                >
+                    <LogOut size={18} />
+                </IconButton>
+            </div>
+
+            {/* Meta block — bottom-left */}
+            <div
+                className="absolute bottom-0 left-0 right-0 px-9 pb-7 z-10"
+                style={{ paddingTop: 32 }}
+            >
+                <div className="max-w-[60ch]">
+                    <div
+                        className="vesper-mono mb-1.5"
+                        style={{
+                            fontSize: 10,
+                            letterSpacing: '0.28em',
+                            textTransform: 'uppercase',
+                            color: 'var(--vesper-blue)',
+                        }}
+                    >
+                        Live TV{channel?.num ? ` · CH ${channel.num}` : ''}
+                    </div>
+                    <h1
+                        className="vesper-display"
+                        style={{
+                            fontSize: 'clamp(32px, 3vw, 46px)',
+                            letterSpacing: '-0.025em',
+                            lineHeight: 1.05,
+                            color: 'var(--vesper-text)',
+                            textShadow:
+                                '0 4px 16px rgba(0,0,0,0.55), 0 1px 0 rgba(0,0,0,0.5)',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                        }}
+                    >
+                        {channel?.name || 'Select a channel'}
+                    </h1>
+
+                    {currentEpg ? (
+                        <div className="mt-3">
+                            <div
+                                className="flex items-baseline gap-3"
+                                style={{
+                                    fontSize: 17,
+                                    fontWeight: 600,
+                                    color: 'var(--vesper-text)',
+                                    lineHeight: 1.25,
+                                    textShadow:
+                                        '0 2px 8px rgba(0,0,0,0.6)',
+                                }}
+                            >
+                                <span
+                                    className="vesper-mono shrink-0"
+                                    style={{
+                                        fontSize: 11,
+                                        letterSpacing: '0.18em',
+                                        color: 'var(--vesper-blue-bright)',
+                                        textTransform: 'uppercase',
+                                    }}
+                                >
+                                    NOW · {fmt(currentEpg.start)}
+                                </span>
+                                <span
+                                    style={{
+                                        overflow: 'hidden',
+                                        whiteSpace: 'nowrap',
+                                        textOverflow: 'ellipsis',
+                                    }}
+                                >
+                                    {currentEpg.title}
+                                </span>
+                            </div>
+                            {currentEpg.description && (
+                                <p
+                                    style={{
+                                        fontSize: 13,
+                                        lineHeight: 1.55,
+                                        marginTop: 6,
+                                        color: 'rgba(220,235,250,0.88)',
+                                        display: '-webkit-box',
+                                        WebkitLineClamp: 2,
+                                        WebkitBoxOrient: 'vertical',
+                                        overflow: 'hidden',
+                                        textShadow:
+                                            '0 1px 4px rgba(0,0,0,0.65)',
+                                        maxWidth: '54ch',
+                                    }}
+                                >
+                                    {currentEpg.description}
+                                </p>
+                            )}
+                            {/* progress */}
+                            <div
+                                className="relative mt-3 rounded-full overflow-hidden"
+                                style={{
+                                    height: 3,
+                                    background: 'rgba(255,255,255,0.12)',
+                                    maxWidth: 360,
+                                }}
+                            >
+                                <div
+                                    className="absolute inset-y-0 left-0 rounded-full"
+                                    style={{
+                                        width: `${pct}%`,
+                                        background:
+                                            'linear-gradient(90deg, var(--vesper-blue) 0%, var(--vesper-blue-bright) 100%)',
+                                        boxShadow:
+                                            '0 0 12px rgba(93,200,255,0.55)',
+                                        transition: 'width 1s linear',
+                                    }}
+                                />
+                            </div>
+                            {nextEpg && (
+                                <div
+                                    className="vesper-mono mt-2 truncate"
+                                    style={{
+                                        fontSize: 11,
+                                        letterSpacing: '0.16em',
+                                        textTransform: 'uppercase',
+                                        color: 'var(--vesper-text-3)',
+                                        maxWidth: 360,
+                                    }}
+                                >
+                                    Up next · {fmt(nextEpg.start)} ·{' '}
+                                    <span
+                                        style={{
+                                            color: 'var(--vesper-text-2)',
+                                            letterSpacing: '0.05em',
+                                            textTransform: 'none',
+                                        }}
+                                    >
+                                        {nextEpg.title}
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div
+                            className="vesper-mono mt-3"
+                            style={{
+                                fontSize: 12,
+                                letterSpacing: '0.18em',
+                                textTransform: 'uppercase',
+                                color: 'var(--vesper-text-3)',
+                            }}
+                        >
+                            {channel
+                                ? 'No guide data for this channel'
+                                : 'Press → to browse channels'}
+                        </div>
+                    )}
+
+                    {/* CTA row */}
+                    <div className="mt-5 flex items-center gap-3 flex-wrap">
+                        <button
+                            data-testid="livetv-hero-play"
+                            data-focusable="true"
+                            data-focus-style="pill"
+                            tabIndex={0}
+                            onClick={onPlay}
+                            disabled={!channel}
+                            className="flex items-center gap-2 rounded-full font-sans font-semibold"
+                            style={{
+                                height: 46,
+                                paddingLeft: 22,
+                                paddingRight: 26,
+                                fontSize: 14,
+                                background: channel
+                                    ? '#fff'
+                                    : 'rgba(255,255,255,0.08)',
+                                color: channel
+                                    ? 'var(--vesper-bg-0)'
+                                    : 'var(--vesper-text-3)',
+                                cursor: channel ? 'pointer' : 'not-allowed',
+                            }}
+                        >
+                            <Play size={16} fill="currentColor" /> Watch
+                            full-screen
+                        </button>
+                        <button
+                            data-testid="livetv-open-grid"
+                            data-focusable="true"
+                            data-focus-style="pill"
+                            tabIndex={0}
+                            onClick={onOpenGrid}
+                            className="flex items-center gap-2 rounded-full font-sans font-medium"
+                            style={{
+                                height: 46,
+                                paddingLeft: 20,
+                                paddingRight: 24,
+                                fontSize: 14,
+                                background: 'rgba(255,255,255,0.08)',
+                                color: 'var(--vesper-text)',
+                                border:
+                                    '1px solid rgba(255,255,255,0.16)',
+                            }}
+                        >
+                            <CalendarRange size={16} strokeWidth={1.7} />{' '}
+                            Full Guide
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+    );
+}
+
+// ---------- ChannelRow (two-line, progress bar) ----------
+
+function ChannelRow({ channel, index, isFav, nowEpg, focused, onFocus, onClick }) {
+    const pct =
+        nowEpg && nowEpg.duration > 0
+            ? Math.min(
+                  100,
+                  Math.max(
+                      0,
+                      ((Date.now() - nowEpg.start) / nowEpg.duration) * 100
+                  )
+              )
+            : 0;
+    return (
+        <button
+            data-testid={`channel-${channel.stream_id}`}
+            data-focusable="true"
+            data-focus-style="pill"
+            tabIndex={0}
+            onFocus={onFocus}
+            onClick={onClick}
+            className="w-full text-left flex items-center gap-4 rounded-xl relative"
+            style={{
+                padding: '12px 16px',
+                background: focused
+                    ? 'linear-gradient(90deg, rgba(93,200,255,0.10) 0%, rgba(93,200,255,0.02) 100%)'
+                    : 'rgba(13,18,28,0.6)',
+                border: focused
+                    ? '1px solid rgba(93,200,255,0.35)'
+                    : '1px solid rgba(255,255,255,0.04)',
+            }}
+        >
+            <span
+                className="vesper-mono shrink-0 text-right"
+                style={{
+                    width: 36,
+                    fontSize: 12,
+                    color: focused
+                        ? 'var(--vesper-blue-bright)'
+                        : 'var(--vesper-text-3)',
+                    letterSpacing: '0.1em',
+                }}
+            >
+                {channel.num || index + 1}
+            </span>
+
+            <span
+                className="rounded-md shrink-0 flex items-center justify-center overflow-hidden"
+                style={{
+                    width: 52,
+                    height: 52,
+                    background: 'rgba(255,255,255,0.05)',
+                    border: '1px solid rgba(255,255,255,0.06)',
+                }}
+            >
+                {channel.stream_icon ? (
+                    <img
+                        src={channel.stream_icon}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => (e.currentTarget.style.display = 'none')}
+                        className="w-full h-full object-contain p-1"
+                    />
+                ) : (
+                    <TvIcon
+                        size={20}
+                        strokeWidth={1.5}
+                        color="var(--vesper-text-3)"
+                    />
+                )}
+            </span>
+
+            <div className="flex-1 min-w-0">
+                <div
+                    className="truncate"
+                    style={{
+                        fontSize: 14,
+                        fontWeight: 500,
+                        color: 'var(--vesper-text)',
+                    }}
+                >
+                    {channel.name}
+                </div>
+                {nowEpg ? (
+                    <>
+                        <div
+                            className="truncate mt-0.5"
+                            style={{
+                                fontSize: 12,
+                                color: 'var(--vesper-text-3)',
+                                fontWeight: 500,
+                            }}
+                        >
+                            <span
+                                className="vesper-mono"
+                                style={{
+                                    fontSize: 10,
+                                    letterSpacing: '0.16em',
+                                    color: '#ff3858',
+                                    fontWeight: 700,
+                                    marginRight: 8,
+                                }}
+                            >
+                                NOW
+                            </span>
+                            {nowEpg.title}
+                        </div>
+                        <div
+                            className="relative mt-1.5 rounded-full overflow-hidden"
+                            style={{
+                                height: 2,
+                                background: 'rgba(255,255,255,0.06)',
+                            }}
+                        >
+                            <div
+                                className="absolute inset-y-0 left-0 rounded-full"
+                                style={{
+                                    width: `${pct}%`,
+                                    background:
+                                        'linear-gradient(90deg, var(--vesper-blue) 0%, var(--vesper-blue-bright) 100%)',
+                                    boxShadow:
+                                        '0 0 6px rgba(93,200,255,0.45)',
+                                    transition: 'width 1s linear',
+                                }}
+                            />
+                        </div>
+                    </>
+                ) : (
+                    <div
+                        className="vesper-mono mt-0.5"
+                        style={{
+                            fontSize: 10,
+                            letterSpacing: '0.18em',
+                            textTransform: 'uppercase',
+                            color: 'var(--vesper-text-3)',
+                        }}
+                    >
+                        No guide data
+                    </div>
+                )}
+            </div>
+
+            {isFav && (
+                <Star
+                    size={14}
+                    fill="currentColor"
+                    color="var(--vesper-blue)"
+                    style={{ flexShrink: 0 }}
+                />
+            )}
+        </button>
     );
 }
 
@@ -544,190 +946,15 @@ function CategoryItem({ label, count, active, onClick, icon, testid, pinned }) {
     );
 }
 
-function ChannelRow({ channel, index, isFav, onFocus, onClick }) {
-    return (
-        <button
-            data-testid={`channel-${channel.stream_id}`}
-            data-focusable="true"
-            data-focus-style="pill"
-            tabIndex={0}
-            onFocus={onFocus}
-            onClick={onClick}
-            className="w-full text-left flex items-center gap-4 rounded-xl"
-            style={{
-                padding: '10px 14px',
-                background: 'rgba(13,18,28,0.6)',
-                border: '1px solid rgba(255,255,255,0.04)',
-            }}
-        >
-            <span
-                className="vesper-mono shrink-0 text-right"
-                style={{
-                    width: 38,
-                    fontSize: 12,
-                    color: 'var(--vesper-text-3)',
-                    letterSpacing: '0.1em',
-                }}
-            >
-                {channel.num || index + 1}
-            </span>
-
-            <span
-                className="rounded-md shrink-0 flex items-center justify-center overflow-hidden"
-                style={{
-                    width: 44,
-                    height: 44,
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                }}
-            >
-                {channel.stream_icon ? (
-                    <img
-                        src={channel.stream_icon}
-                        alt=""
-                        loading="lazy"
-                        onError={(e) => (e.currentTarget.style.display = 'none')}
-                        className="w-full h-full object-contain"
-                    />
-                ) : (
-                    <TvIcon
-                        size={18}
-                        strokeWidth={1.5}
-                        color="var(--vesper-text-3)"
-                    />
-                )}
-            </span>
-
-            <span
-                className="flex-1 min-w-0"
-                style={{ fontSize: 14, color: 'var(--vesper-text)' }}
-            >
-                <span
-                    className="block truncate"
-                    style={{ fontWeight: 500 }}
-                >
-                    {channel.name}
-                </span>
-            </span>
-
-            {isFav && (
-                <Star
-                    size={14}
-                    fill="currentColor"
-                    color="var(--vesper-blue)"
-                    style={{ flexShrink: 0 }}
-                />
-            )}
-        </button>
-    );
-}
-
-function NowNext({ current, next }) {
-    const pct =
-        current?.duration > 0
-            ? Math.min(
-                  100,
-                  Math.max(
-                      0,
-                      ((Date.now() - current.start) / current.duration) * 100
-                  )
-              )
-            : 0;
-    const fmt = (ms) => {
-        if (!ms) return '';
-        const d = new Date(ms);
-        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    };
-    return (
-        <div data-testid="livetv-now-next">
-            <div
-                className="vesper-mono mb-2"
-                style={{
-                    fontSize: 10,
-                    letterSpacing: '0.24em',
-                    textTransform: 'uppercase',
-                    color: 'var(--vesper-text-3)',
-                }}
-            >
-                Now playing · {fmt(current.start)} → {fmt(current.end)}
-            </div>
-            <div
-                style={{
-                    fontSize: 18,
-                    fontWeight: 600,
-                    color: 'var(--vesper-text)',
-                    lineHeight: 1.25,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                }}
-            >
-                {current.title || '—'}
-            </div>
-            {current.description && (
-                <div
-                    style={{
-                        fontSize: 12,
-                        lineHeight: 1.5,
-                        marginTop: 6,
-                        color: 'var(--vesper-text-2)',
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                    }}
-                >
-                    {current.description}
-                </div>
-            )}
-
-            {/* progress bar */}
-            <div
-                className="relative mt-3 rounded-full overflow-hidden"
-                style={{
-                    height: 4,
-                    background: 'rgba(255,255,255,0.08)',
-                }}
-            >
-                <div
-                    className="absolute inset-y-0 left-0 rounded-full"
-                    style={{
-                        width: `${pct}%`,
-                        background:
-                            'linear-gradient(90deg, var(--vesper-blue) 0%, var(--vesper-blue-bright) 100%)',
-                        boxShadow: '0 0 12px rgba(93,200,255,0.55)',
-                        transition: 'width 1s linear',
-                    }}
-                />
-            </div>
-
-            {next && (
-                <div
-                    className="vesper-mono mt-3 truncate"
-                    style={{
-                        fontSize: 11,
-                        letterSpacing: '0.18em',
-                        textTransform: 'uppercase',
-                        color: 'var(--vesper-text-3)',
-                    }}
-                >
-                    Up next · {fmt(next.start)} ·{' '}
-                    <span
-                        style={{
-                            color: 'var(--vesper-text-2)',
-                            letterSpacing: '0.05em',
-                            textTransform: 'none',
-                        }}
-                    >
-                        {next.title}
-                    </span>
-                </div>
-            )}
-        </div>
-    );
-}
-
-function IconButton({ children, onClick, testid, title, disabled, active, busy }) {
+function IconButton({
+    children,
+    onClick,
+    testid,
+    title,
+    disabled,
+    active,
+    busy,
+}) {
     return (
         <button
             data-testid={testid}
@@ -743,19 +970,41 @@ function IconButton({ children, onClick, testid, title, disabled, active, busy }
                 height: 38,
                 background: active
                     ? 'rgba(93,200,255,0.18)'
-                    : 'rgba(255,255,255,0.06)',
+                    : 'rgba(0,0,0,0.42)',
                 color: active
                     ? 'var(--vesper-blue-bright)'
-                    : 'var(--vesper-text-2)',
+                    : 'var(--vesper-text)',
                 border: active
                     ? '1px solid rgba(93,200,255,0.4)'
-                    : '1px solid rgba(255,255,255,0.08)',
+                    : '1px solid rgba(255,255,255,0.10)',
+                backdropFilter: 'blur(6px)',
                 opacity: disabled ? 0.4 : 1,
                 cursor: disabled ? 'not-allowed' : 'pointer',
             }}
         >
             {children}
         </button>
+    );
+}
+
+function RailLoading({ label = 'Loading…' }) {
+    return (
+        <div
+            className="flex items-center gap-2 px-3 mt-2"
+            style={{ color: 'var(--vesper-text-3)' }}
+        >
+            <Loader2 className="vesper-spin" size={14} />
+            <span
+                className="vesper-mono"
+                style={{
+                    fontSize: 11,
+                    letterSpacing: '0.18em',
+                    textTransform: 'uppercase',
+                }}
+            >
+                {label}
+            </span>
+        </div>
     );
 }
 
@@ -767,9 +1016,17 @@ function EmptyState({ favorites }) {
             data-testid="livetv-empty"
         >
             {favorites ? (
-                <Heart size={32} strokeWidth={1.4} color="rgba(255,255,255,0.18)" />
+                <Heart
+                    size={32}
+                    strokeWidth={1.4}
+                    color="rgba(255,255,255,0.18)"
+                />
             ) : (
-                <TvIcon size={32} strokeWidth={1.4} color="rgba(255,255,255,0.18)" />
+                <TvIcon
+                    size={32}
+                    strokeWidth={1.4}
+                    color="rgba(255,255,255,0.18)"
+                />
             )}
             <div
                 className="vesper-mono mt-3"
@@ -785,4 +1042,14 @@ function EmptyState({ favorites }) {
             </div>
         </div>
     );
+}
+
+// Many Xtream providers wrap category labels in === or |||.  Strip
+// the decorative noise so the rail stays readable.
+function cleanCategoryName(s) {
+    if (!s) return '';
+    return s
+        .replace(/^[=|\s_-]+/, '')
+        .replace(/[=|\s_-]+$/, '')
+        .trim();
 }
