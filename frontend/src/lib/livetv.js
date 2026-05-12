@@ -163,20 +163,50 @@ export async function authenticate(username, password) {
 
 // -------- categories / streams / epg ----------
 export async function getLiveCategories(creds) {
+    const cached = getCachedCategories();
+    if (cached && cached.length) {
+        // Refresh in the background; return cache immediately.
+        void _refreshCategories(creds);
+        return cached;
+    }
+    return await _refreshCategories(creds);
+}
+
+async function _refreshCategories(creds) {
+    let list = [];
     try {
         const r = await axios.get(`${API}/categories`, {
             params: { username: creds.username, password: creds.password },
             timeout: 8000,
         });
-        if (r.data?.direct === false) return r.data.categories || [];
+        if (r.data?.direct === false) list = r.data.categories || [];
     } catch {
         /* fallback to direct */
     }
-    const data = await _directGet(creds, 'get_live_categories');
-    return Array.isArray(data) ? data : [];
+    if (list.length === 0) {
+        try {
+            const data = await _directGet(creds, 'get_live_categories');
+            list = Array.isArray(data) ? data : [];
+        } catch {
+            /* keep empty */
+        }
+    }
+    if (list.length) setCachedCategories(list);
+    return list;
 }
 
 export async function getLiveStreams(creds, categoryId = null) {
+    const key = categoryId || '__all__';
+    const cached = getCachedStreams(key);
+    if (cached && cached.length) {
+        void _refreshStreams(creds, categoryId, key);
+        return cached;
+    }
+    return await _refreshStreams(creds, categoryId, key);
+}
+
+async function _refreshStreams(creds, categoryId, key) {
+    let list = [];
     try {
         const r = await axios.get(`${API}/streams`, {
             params: {
@@ -186,13 +216,21 @@ export async function getLiveStreams(creds, categoryId = null) {
             },
             timeout: 12000,
         });
-        if (r.data?.direct === false) return r.data.streams || [];
+        if (r.data?.direct === false) list = r.data.streams || [];
     } catch {
         /* direct */
     }
-    const extra = categoryId ? { category_id: categoryId } : {};
-    const data = await _directGet(creds, 'get_live_streams', extra);
-    return Array.isArray(data) ? data : [];
+    if (list.length === 0) {
+        const extra = categoryId ? { category_id: categoryId } : {};
+        try {
+            const data = await _directGet(creds, 'get_live_streams', extra);
+            list = Array.isArray(data) ? data : [];
+        } catch {
+            /* keep empty */
+        }
+    }
+    if (list.length) setCachedStreams(key, list);
+    return list;
 }
 
 export async function getShortEpg(creds, streamId, limit = 4) {
@@ -219,18 +257,67 @@ export async function getShortEpg(creds, streamId, limit = 4) {
 
 /**
  * Full-day EPG for a single channel (24-72 h).  Used by the vertical
- * EPG panel and the horizontal grid overlay.  Aggressively cached
- * in-memory for the lifetime of the session so flipping back to a
- * channel is instant.
+ * EPG panel and the horizontal grid overlay.  Cached aggressively
+ * (5 min in-memory + 30 min in localStorage) so flipping back to a
+ * channel is instant and the full guide is snappy after the first
+ * load — mirrors TiviMate's "slow first sign-in, instant after"
+ * behaviour.
  */
 const _fullEpgCache = new Map();
-const FULL_EPG_TTL_MS = 5 * 60_000; // 5 min
+const FULL_EPG_TTL_MS = 5 * 60_000; // 5 min in-memory
+const FULL_EPG_DISK_TTL_MS = 30 * 60_000; // 30 min on disk
+const EPG_DISK_KEY = (sid) => `onnowtv-livetv-epg-${sid}`;
+
+function _loadEpgFromDisk(streamId) {
+    try {
+        const raw = localStorage.getItem(EPG_DISK_KEY(streamId));
+        if (!raw) return null;
+        const obj = JSON.parse(raw);
+        if (!obj || !Array.isArray(obj.data)) return null;
+        if (Date.now() - obj.t > FULL_EPG_DISK_TTL_MS) return null;
+        return obj;
+    } catch {
+        return null;
+    }
+}
+
+function _saveEpgToDisk(streamId, data) {
+    try {
+        localStorage.setItem(
+            EPG_DISK_KEY(streamId),
+            JSON.stringify({ t: Date.now(), data })
+        );
+    } catch {
+        // localStorage full — drop oldest EPG entries.
+        try {
+            for (const k of Object.keys(localStorage)) {
+                if (k.startsWith('onnowtv-livetv-epg-')) {
+                    localStorage.removeItem(k);
+                }
+            }
+            localStorage.setItem(
+                EPG_DISK_KEY(streamId),
+                JSON.stringify({ t: Date.now(), data })
+            );
+        } catch {
+            /* give up */
+        }
+    }
+}
 
 export async function getFullEpg(creds, streamId) {
-    const cached = _fullEpgCache.get(streamId);
-    if (cached && Date.now() - cached.t < FULL_EPG_TTL_MS) {
-        return cached.data;
+    // 1) Hot in-memory hit
+    const hot = _fullEpgCache.get(streamId);
+    if (hot && Date.now() - hot.t < FULL_EPG_TTL_MS) {
+        return hot.data;
     }
+    // 2) Warm disk hit — hydrate memory + return synchronously
+    const disk = _loadEpgFromDisk(streamId);
+    if (disk) {
+        _fullEpgCache.set(streamId, disk);
+        return disk.data;
+    }
+    // 3) Cold fetch
     let list = [];
     try {
         const r = await axios.get(`${API}/full-epg`, {
@@ -256,11 +343,59 @@ export async function getFullEpg(creds, streamId) {
         }
     }
     _fullEpgCache.set(streamId, { t: Date.now(), data: list });
+    _saveEpgToDisk(streamId, list);
     return list;
 }
 
 export function clearEpgCache() {
     _fullEpgCache.clear();
+    try {
+        for (const k of Object.keys(localStorage)) {
+            if (k.startsWith('onnowtv-livetv-epg-')) {
+                localStorage.removeItem(k);
+            }
+        }
+    } catch {
+        /* ignore */
+    }
+}
+
+// ----- Categories + streams disk cache (6 h TTL) -----
+const CATS_DISK_KEY = 'onnowtv-livetv-cats-v1';
+const STREAMS_DISK_KEY = (catId) => `onnowtv-livetv-streams-${catId}`;
+const META_TTL_MS = 6 * 60 * 60_000;
+
+function _diskGet(key) {
+    try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const obj = JSON.parse(raw);
+        if (!obj || Date.now() - obj.t > META_TTL_MS) return null;
+        return obj.data;
+    } catch {
+        return null;
+    }
+}
+
+function _diskSet(key, data) {
+    try {
+        localStorage.setItem(key, JSON.stringify({ t: Date.now(), data }));
+    } catch {
+        /* ignore */
+    }
+}
+
+export function getCachedCategories() {
+    return _diskGet(CATS_DISK_KEY);
+}
+export function setCachedCategories(list) {
+    _diskSet(CATS_DISK_KEY, list);
+}
+export function getCachedStreams(categoryId) {
+    return _diskGet(STREAMS_DISK_KEY(categoryId));
+}
+export function setCachedStreams(categoryId, list) {
+    _diskSet(STREAMS_DISK_KEY(categoryId), list);
 }
 
 // Xtream EPG titles + descriptions are base64-encoded.

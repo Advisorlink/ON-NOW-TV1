@@ -20,7 +20,17 @@ const ROW_HEIGHT = 64;
 const RAIL_WIDTH = 220;
 const VISIBLE_CHANNELS_MAX = 60;
 
-export default function LiveTVEpgGrid({ channels, focusChannel, onPickChannel, onClose }) {
+const CATS_RAIL_WIDTH = 200;
+
+export default function LiveTVEpgGrid({
+    channels,
+    categories,
+    activeCat,
+    focusChannel,
+    onPickChannel,
+    onPickCategory,
+    onClose,
+}) {
     useSpatialFocus();
     const [epgByCh, setEpgByCh] = useState({});
     const [windowStart, setWindowStart] = useState(() => {
@@ -39,7 +49,10 @@ export default function LiveTVEpgGrid({ channels, focusChannel, onPickChannel, o
         [channels]
     );
 
-    // Batch-fetch EPG for visible channels.
+    // Batch-fetch EPG for visible channels.  Cache hits (memory or
+    // localStorage) resolve INSTANTLY in getFullEpg, so on second+
+    // visits the grid populates without a network round-trip.  We
+    // bump batch size aggressively for cold loads.
     useEffect(() => {
         const creds = getCreds();
         if (!creds || limitedChannels.length === 0) return undefined;
@@ -47,7 +60,7 @@ export default function LiveTVEpgGrid({ channels, focusChannel, onPickChannel, o
 
         const queue = [...limitedChannels];
         const run = async () => {
-            const next = queue.splice(0, 4);
+            const next = queue.splice(0, 8);
             await Promise.all(
                 next.map(async (ch) => {
                     if (cancel) return;
@@ -69,9 +82,7 @@ export default function LiveTVEpgGrid({ channels, focusChannel, onPickChannel, o
                 })
             );
             if (!cancel && queue.length) {
-                // Tiny gap between batches so we don't flat-line the
-                // provider with 60 concurrent requests.
-                setTimeout(run, 80);
+                setTimeout(run, 40);
             }
         };
         run();
@@ -195,6 +206,70 @@ export default function LiveTVEpgGrid({ channels, focusChannel, onPickChannel, o
                 className="flex-1 min-h-0 flex"
                 style={{ position: 'relative' }}
             >
+                {/* Categories rail — D-pad Left from the channel rail
+                    naturally lands here.  Pressing OK swaps the
+                    grid's channel set in place. */}
+                {Array.isArray(categories) && categories.length > 0 && (
+                    <div
+                        data-testid="livetv-grid-categories"
+                        className="overflow-y-auto shrink-0"
+                        style={{
+                            width: CATS_RAIL_WIDTH,
+                            borderRight:
+                                '1px solid rgba(255,255,255,0.06)',
+                            background: 'rgba(8,11,18,0.85)',
+                            padding: '10px 8px',
+                        }}
+                    >
+                        <div
+                            className="vesper-mono mb-2 px-3"
+                            style={{
+                                fontSize: 10,
+                                letterSpacing: '0.22em',
+                                textTransform: 'uppercase',
+                                color: 'var(--vesper-text-3)',
+                            }}
+                        >
+                            Categories
+                        </div>
+                        {categories.map((c) => {
+                            const active = c.category_id === activeCat;
+                            return (
+                                <button
+                                    key={c.category_id}
+                                    data-testid={`grid-cat-${c.category_id}`}
+                                    data-focusable="true"
+                                    data-focus-style="nav"
+                                    tabIndex={0}
+                                    onClick={() =>
+                                        onPickCategory?.(c.category_id)
+                                    }
+                                    className="w-full text-left rounded-lg relative"
+                                    style={{
+                                        padding: '8px 12px',
+                                        fontSize: 12,
+                                        color: active
+                                            ? 'var(--vesper-text)'
+                                            : 'var(--vesper-text-2)',
+                                        background: active
+                                            ? 'linear-gradient(90deg, rgba(93,200,255,0.18) 0%, rgba(93,200,255,0.04) 100%)'
+                                            : 'transparent',
+                                        borderLeft: active
+                                            ? '3px solid var(--vesper-blue)'
+                                            : '3px solid transparent',
+                                        fontWeight: active ? 600 : 500,
+                                        marginBottom: 2,
+                                    }}
+                                >
+                                    <span className="block truncate">
+                                        {cleanCatLabel(c.category_name)}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
+
                 {/* Channel rail */}
                 <div
                     ref={railScrollerRef}
@@ -467,4 +542,12 @@ function fmt(ms) {
         hour: '2-digit',
         minute: '2-digit',
     });
+}
+
+function cleanCatLabel(s) {
+    if (!s) return '';
+    return s
+        .replace(/^[=|\s_-]+/, '')
+        .replace(/[=|\s_-]+$/, '')
+        .trim();
 }

@@ -109,14 +109,15 @@ export default function LiveTVEpgPanel({ channel }) {
             className="relative h-full flex flex-col"
             style={{
                 background:
-                    'linear-gradient(180deg, rgba(11,15,24,0.85) 0%, rgba(6,8,15,0.95) 100%)',
-                borderLeft: '1px solid rgba(255,255,255,0.05)',
+                    'linear-gradient(180deg, rgba(16,22,34,0.95) 0%, rgba(10,14,22,0.98) 100%)',
+                borderLeft: '1px solid rgba(255,255,255,0.08)',
             }}
         >
             <header
                 className="flex items-center gap-2 px-5 py-4 shrink-0"
                 style={{
-                    borderBottom: '1px solid rgba(255,255,255,0.05)',
+                    borderBottom: '1px solid rgba(255,255,255,0.08)',
+                    background: 'rgba(93,200,255,0.04)',
                 }}
             >
                 <CalendarDays
@@ -130,16 +131,16 @@ export default function LiveTVEpgPanel({ channel }) {
                         fontSize: 10,
                         letterSpacing: '0.24em',
                         textTransform: 'uppercase',
-                        color: 'var(--vesper-text-2)',
+                        color: 'var(--vesper-text)',
                     }}
                 >
                     Guide
                     {channel?.name ? (
-                        <span style={{ color: 'var(--vesper-text-3)' }}>
+                        <span style={{ color: 'var(--vesper-text-2)' }}>
                             {' · '}
                             <span
                                 style={{
-                                    color: 'var(--vesper-text-2)',
+                                    color: 'var(--vesper-text)',
                                     letterSpacing: '0.05em',
                                     textTransform: 'none',
                                 }}
@@ -197,10 +198,11 @@ export default function LiveTVEpgPanel({ channel }) {
                                     fontSize: 10,
                                     letterSpacing: '0.24em',
                                     textTransform: 'uppercase',
-                                    color: 'var(--vesper-blue)',
+                                    color: 'var(--vesper-blue-bright)',
+                                    fontWeight: 700,
                                     padding: '14px 12px 8px 12px',
                                     background:
-                                        'linear-gradient(180deg, rgba(11,15,24,0.95) 60%, rgba(11,15,24,0) 100%)',
+                                        'linear-gradient(180deg, rgba(16,22,34,0.98) 60%, rgba(16,22,34,0) 100%)',
                                 }}
                             >
                                 {g.label}
@@ -236,12 +238,12 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
             className="relative rounded-lg mb-1.5 px-3 py-2.5"
             style={{
                 background: isNow
-                    ? 'linear-gradient(90deg, rgba(93,200,255,0.14) 0%, rgba(93,200,255,0.03) 100%)'
-                    : 'rgba(255,255,255,0.02)',
+                    ? 'linear-gradient(90deg, rgba(93,200,255,0.22) 0%, rgba(93,200,255,0.06) 100%)'
+                    : 'rgba(255,255,255,0.045)',
                 border: isNow
-                    ? '1px solid rgba(93,200,255,0.35)'
-                    : '1px solid rgba(255,255,255,0.04)',
-                opacity: isPast ? 0.45 : 1,
+                    ? '1px solid rgba(93,200,255,0.55)'
+                    : '1px solid rgba(255,255,255,0.08)',
+                opacity: isPast ? 0.55 : 1,
             }}
         >
             <div className="flex items-baseline gap-3">
@@ -252,8 +254,9 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
                         letterSpacing: '0.1em',
                         color: isNow
                             ? 'var(--vesper-blue-bright)'
-                            : 'var(--vesper-text-3)',
+                            : 'var(--vesper-text-2)',
                         width: 44,
+                        fontWeight: 600,
                     }}
                 >
                     {fmtTime(item.start)}
@@ -262,11 +265,11 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
                     <div
                         style={{
                             fontSize: 13,
-                            fontWeight: isNow ? 600 : 500,
+                            fontWeight: isNow ? 700 : 600,
                             lineHeight: 1.3,
                             color: isNow
                                 ? 'var(--vesper-text)'
-                                : 'var(--vesper-text-2)',
+                                : 'var(--vesper-text)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -281,8 +284,8 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
                                 fontSize: 9,
                                 letterSpacing: '0.24em',
                                 textTransform: 'uppercase',
-                                color: '#ff3858',
-                                fontWeight: 700,
+                                color: '#ff5470',
+                                fontWeight: 800,
                             }}
                         >
                             ● On now
@@ -295,7 +298,7 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
                     className="relative mt-2 rounded-full overflow-hidden"
                     style={{
                         height: 2,
-                        background: 'rgba(255,255,255,0.08)',
+                        background: 'rgba(255,255,255,0.12)',
                     }}
                 >
                     <div
@@ -305,7 +308,7 @@ function EpgRow({ item, index, nowIndex, fmtTime }) {
                             background:
                                 'linear-gradient(90deg, var(--vesper-blue) 0%, var(--vesper-blue-bright) 100%)',
                             boxShadow:
-                                '0 0 8px rgba(93,200,255,0.55)',
+                                '0 0 8px rgba(93,200,255,0.65)',
                             transition: 'width 1s linear',
                         }}
                     />

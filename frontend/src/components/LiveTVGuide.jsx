@@ -21,6 +21,7 @@ import {
     isFavorite,
     toggleFavorite,
     clearEpgCache,
+    getFullEpg,
 } from '@/lib/livetv';
 import Host from '@/lib/host';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
@@ -137,6 +138,10 @@ export default function LiveTVGuide({ onSignOut }) {
     // Batched short-EPG fetch for visible channels.  We pre-fetch a
     // few items per channel so the two-line rows show "now playing"
     // immediately rather than after focus.
+    //
+    // Same loop ALSO kicks off a background full-EPG pre-warm — the
+    // first 40 channels' full schedules get cached to localStorage
+    // so when the user opens "Full Guide" the grid is mostly hot.
     useEffect(() => {
         if (channels.length === 0) return undefined;
         let cancel = false;
@@ -166,8 +171,36 @@ export default function LiveTVGuide({ onSignOut }) {
             if (!cancel && queue.length) setTimeout(run, 120);
         };
         run();
+
+        // Background pre-warm of FULL EPG (separate, slower lane so
+        // it doesn't fight the short-EPG pass for bandwidth).  Uses
+        // requestIdleCallback when available so we never block UI.
+        let prewarmCancel = false;
+        const prewarmQueue = [...channels].slice(0, 40);
+        const idleRun = async () => {
+            if (prewarmCancel) return;
+            const ch = prewarmQueue.shift();
+            if (!ch) return;
+            try {
+                await getFullEpg(creds, ch.stream_id);
+            } catch {
+                /* ignore */
+            }
+            const next = () => idleRun();
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(next, { timeout: 1500 });
+            } else {
+                setTimeout(next, 400);
+            }
+        };
+        // Start the pre-warm after the short-EPG pass has had a
+        // head start, so the visible "now playing" rows render fast.
+        const prewarmStart = setTimeout(idleRun, 1200);
+
         return () => {
             cancel = true;
+            prewarmCancel = true;
+            clearTimeout(prewarmStart);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [channels]);
@@ -400,11 +433,14 @@ export default function LiveTVGuide({ onSignOut }) {
             {gridOpen && (
                 <LiveTVEpgGrid
                     channels={channels}
+                    categories={categories}
+                    activeCat={activeCat}
                     focusChannel={focusedChannel}
                     onPickChannel={(ch) => {
                         setFocusedChannel(ch);
                         setGridOpen(false);
                     }}
+                    onPickCategory={(catId) => setActiveCat(catId)}
                     onClose={() => setGridOpen(false)}
                 />
             )}
