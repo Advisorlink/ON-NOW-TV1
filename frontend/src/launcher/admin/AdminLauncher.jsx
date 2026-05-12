@@ -9,7 +9,10 @@ import {
     Package,
     ExternalLink,
     GripVertical,
+    Maximize2,
+    Minimize2,
 } from 'lucide-react';
+import useFullscreen from '@/hooks/useFullscreen';
 import './admin.css';
 
 const API_BASE = `${process.env.REACT_APP_BACKEND_URL}/api/launcher`;
@@ -144,7 +147,6 @@ export default function AdminLauncher() {
                 storage={storage}
                 savedAt={savedAt}
             />
-
             {loading && tiles.length === 0 ? (
                 <div style={{ color: 'rgba(230,234,242,0.5)', marginTop: 40 }}>
                     Loading…
@@ -205,6 +207,7 @@ export default function AdminLauncher() {
 /* ───────── header ───────── */
 function Header({ onReset, storage, savedAt }) {
     const [savedFlash, setSavedFlash] = useState(false);
+    const { isFs, toggle: toggleFs } = useFullscreen();
     useEffect(() => {
         if (!savedAt) return;
         setSavedFlash(true);
@@ -221,10 +224,7 @@ function Header({ onReset, storage, savedAt }) {
                 </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span
-                    className="ladmin-saved"
-                    data-visible={savedFlash}
-                >
+                <span className="ladmin-saved" data-visible={savedFlash}>
                     Saved ✓
                 </span>
                 <a
@@ -243,6 +243,15 @@ function Header({ onReset, storage, savedAt }) {
                     title={`Storage in use: ${storage.human}`}
                 >
                     <RefreshCw size={14} /> Reset defaults
+                </button>
+                <button
+                    className="ladmin-btn"
+                    onClick={toggleFs}
+                    data-testid="admin-fullscreen"
+                    aria-label={isFs ? 'Exit fullscreen' : 'Enter fullscreen'}
+                    title={isFs ? 'Exit fullscreen' : 'Fullscreen'}
+                >
+                    {isFs ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                 </button>
             </div>
         </header>

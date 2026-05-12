@@ -4,13 +4,21 @@
  * =========================================================== */
 
 .ladmin {
-    min-height: 100dvh;
+    /* Own scroll container — the global #root / .App use
+       overflow: hidden so the TV launcher fills the viewport
+       without page scroll.  The admin panel needs page scroll
+       so we claim the viewport ourselves and scroll inside it. */
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
     background: #07090F;
     color: #E6EAF2;
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display',
         'Inter', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     padding: 32px 48px 80px;
+    /* Larger touch target for trackpad scroll wheels on macs */
+    overscroll-behavior: contain;
 }
 
 .ladmin h1 {
