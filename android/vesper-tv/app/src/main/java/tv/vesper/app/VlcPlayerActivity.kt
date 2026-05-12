@@ -215,7 +215,24 @@ class VlcPlayerActivity : AppCompatActivity() {
         }
         previewPoster.clipToOutline = true
 
-        startLoadingDotsAnimation()
+        val isLive = contentType == "live"
+        if (isLive) {
+            // Live TV: no buffering overlay, no synopsis, no "Loading…"
+            // dots — the channel is supposed to feel like a real STB.
+            // We jump straight into playback and the user sees video
+            // (or black for the ~500 ms it takes libVLC to attach
+            // to the live stream).
+            previewRoot.visibility = View.GONE
+            // No seekbar / skip-intro on a live stream — they make no
+            // sense and just steal D-pad focus.
+            skipBackBtn.visibility = View.GONE
+            skipFwdBtn.visibility = View.GONE
+            skipIntroBtn.visibility = View.GONE
+            seekBar.visibility = View.INVISIBLE
+            durationTv.visibility = View.GONE
+        } else {
+            startLoadingDotsAnimation()
+        }
 
         pickerRoot = findViewById(R.id.picker_root)
         pickerTitle = findViewById(R.id.picker_title)
@@ -446,9 +463,22 @@ class VlcPlayerActivity : AppCompatActivity() {
     }
 
     private fun startPlayback() {
+        val isLive = contentType == "live"
         val media = Media(libVlc, Uri.parse(streamUrl))
         media.setHWDecoderEnabled(true, false)
-        media.addOption(":network-caching=1500")
+        if (isLive) {
+            // Live TV — minimise startup latency.  300 ms of network
+            // cache is enough to keep audio in sync without making the
+            // user wait a full second for libVLC to "settle" before
+            // showing the first frame.  Drop late frames so we don't
+            // accumulate a buffer when zapping channels.
+            media.addOption(":network-caching=300")
+            media.addOption(":live-caching=300")
+            media.addOption(":clock-jitter=0")
+            media.addOption(":clock-synchro=0")
+        } else {
+            media.addOption(":network-caching=1500")
+        }
         mediaPlayer.media = media
         media.release()
         mediaPlayer.play()

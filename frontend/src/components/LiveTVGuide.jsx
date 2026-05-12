@@ -27,7 +27,6 @@ import {
 } from '@/lib/livetv';
 import Host from '@/lib/host';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
-import LiveTVPreview from './LiveTVPreview';
 import LiveTVEpgPanel from './LiveTVEpgPanel';
 
 const VIRTUAL_FAVORITES_ID = '__favorites__';
@@ -336,39 +335,23 @@ export default function LiveTVGuide({ onSignOut }) {
     }, [channels]);
 
     // --- preview stream URL ---
-    // ONLY runs when the user has explicitly committed to a channel
-    // (via Enter on the channel row OR via the hero "Watch full-screen"
-    // sequence).  Just focusing a row does NOT start a stream.
-    const [previewUrl, setPreviewUrl] = useState(null);
-    useEffect(() => {
-        if (!playingChannel?.stream_id) {
-            setPreviewUrl(null);
-            return;
-        }
-        let cancelled = false;
-        const sid = playingChannel.stream_id;
-        (async () => {
-            const url = await getStreamUrl(creds, sid, 'm3u8');
-            if (!cancelled) setPreviewUrl(url);
-        })();
-        return () => {
-            cancelled = true;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [playingChannel?.stream_id]);
+    // The hero no longer plays HLS in-page (too slow on the HK1).
+    // Clicking a channel goes straight to libVLC fullscreen.  We
+    // still keep `playingChannel` state so the hero knows which
+    // channel was last opened (for the backdrop/EPG continuity).
+    const previewUrl = null;
+    void playingChannel;  // intentional: state kept for future use
 
     // PRE-WARM: as soon as the user focuses (not clicks) a channel,
     // quietly resolve its HLS URL and ping `getHost()` so the
-    // moment they hit OK the only work left is HLS manifest parsing.
-    // Does NOT mount the <video> tag — purely a network pre-flight.
+    // moment they hit OK the only work left is the libVLC launch.
     useEffect(() => {
         if (!focusedChannel?.stream_id) return undefined;
         let cancelled = false;
         const t = setTimeout(async () => {
             if (cancelled) return;
             try {
-                // Resolve URL — getStreamUrl warms getHost() cache too.
-                await getStreamUrl(creds, focusedChannel.stream_id, 'm3u8');
+                await getStreamUrl(creds, focusedChannel.stream_id, 'ts');
             } catch {
                 /* ignore */
             }
@@ -385,24 +368,17 @@ export default function LiveTVGuide({ onSignOut }) {
 
     // --- handlers ---
     //
-    // Two-stage click model:
-    //   1) First Enter on a channel  → start the preview in the hero
-    //      (NO full-screen yet).  Lets the user audition channels
-    //      cheaply and gives the box a chance to commit to one HLS
-    //      stream instead of churning through every focused row.
-    //   2) Second Enter on the SAME channel (i.e. it's already
-    //      playing in the hero) → launch native libVLC full-screen.
+    // Single-tap fast play: pressing OK on a channel goes STRAIGHT
+    // into the native libVLC player in "live" mode — no in-page HLS
+    // preview, no two-stage click.  That's the only way to match
+    // TVMate-grade tune-in speed: the JS/WebView HLS pipeline is
+    // inherently slower than libVLC native.
     const playChannel = async (ch) => {
         if (!ch) return;
-        const same =
-            playingChannel &&
-            String(playingChannel.stream_id) === String(ch.stream_id);
-        if (!same) {
-            // Stage 1 — preview only.
-            setPlayingChannel(ch);
-            return;
-        }
-        // Stage 2 — fullscreen.
+        // Track this channel as the "playing" one so the hero shows
+        // the right backdrop / EPG even though the actual playback
+        // is happening in a separate fullscreen Activity.
+        setPlayingChannel(ch);
         const tsUrl = await getStreamUrl(creds, ch.stream_id, 'ts');
         const hlsUrl = await getStreamUrl(creds, ch.stream_id, 'm3u8');
         if (
@@ -417,6 +393,8 @@ export default function LiveTVGuide({ onSignOut }) {
         ) {
             return;
         }
+        // Web fallback (browser test only) — open the HLS stream in
+        // a new tab so devs without the APK can still verify.
         window.open(hlsUrl, '_blank', 'noopener,noreferrer');
     };
 
@@ -789,79 +767,70 @@ function Hero({
                 borderBottom: '1px solid rgba(255,255,255,0.06)',
             }}
         >
-            {/* Live preview — fills the entire hero as a back layer.
-                We only mount the <video> when the user has explicitly
-                started a preview for the *focused* channel — that way
-                browsing through channels doesn't churn HLS sessions
-                on a low-end box. */}
+            {/* The hero NEVER plays HLS in-page anymore — clicking
+                a channel goes straight to native libVLC fullscreen,
+                which starts in well under a second on the HK1.  This
+                back-layer is purely the channel's TMDB fan-art +
+                logo, used as a "browsing" canvas. */}
             <div className="absolute inset-0">
-                {previewUrl && isPreviewing ? (
-                    <LiveTVPreview
-                        streamUrl={previewUrl}
-                        channelName={channel?.name}
-                        channelLogo={channel?.stream_icon}
-                    />
-                ) : (
-                    <div
-                        className="w-full h-full relative overflow-hidden"
-                        style={{
-                            background:
-                                'radial-gradient(circle at 30% 40%, rgba(93,200,255,0.10) 0%, rgba(6,8,15,0) 60%), #000',
-                        }}
-                    >
-                        {/* TMDB fan-art for the currently-airing
-                            program — fades in once available and
-                            sits BEHIND the centred channel logo */}
-                        {backdropUrl && (
+                <div
+                    className="w-full h-full relative overflow-hidden"
+                    style={{
+                        background:
+                            'radial-gradient(circle at 30% 40%, rgba(93,200,255,0.10) 0%, rgba(6,8,15,0) 60%), #000',
+                    }}
+                >
+                    {/* TMDB fan-art for the currently-airing
+                        program — fades in once available and
+                        sits BEHIND the centred channel logo */}
+                    {backdropUrl && (
+                        <img
+                            key={backdropUrl}
+                            src={backdropUrl}
+                            alt=""
+                            onError={(e) =>
+                                (e.currentTarget.style.display = 'none')
+                            }
+                            className="absolute inset-0 w-full h-full object-cover"
+                            style={{
+                                opacity: 0.45,
+                                filter: 'saturate(1.05)',
+                                animation:
+                                    'livetv-bd-fade 600ms ease-out both',
+                            }}
+                        />
+                    )}
+                    {/* Centred channel logo on top */}
+                    {channel?.stream_icon ? (
+                        <div className="absolute inset-0 flex items-center justify-center">
                             <img
-                                key={backdropUrl}
-                                src={backdropUrl}
+                                src={channel.stream_icon}
                                 alt=""
                                 onError={(e) =>
                                     (e.currentTarget.style.display = 'none')
                                 }
-                                className="absolute inset-0 w-full h-full object-cover"
                                 style={{
-                                    opacity: 0.45,
-                                    filter: 'saturate(1.05)',
-                                    animation:
-                                        'livetv-bd-fade 600ms ease-out both',
+                                    maxWidth: 200,
+                                    maxHeight: 140,
+                                    objectFit: 'contain',
+                                    opacity: backdropUrl ? 0.85 : 0.5,
+                                    filter:
+                                        'drop-shadow(0 8px 36px rgba(0,0,0,0.65)) drop-shadow(0 0 24px rgba(93,200,255,0.35))',
                                 }}
                             />
-                        )}
-                        {/* Centred channel logo on top */}
-                        {channel?.stream_icon ? (
+                        </div>
+                    ) : (
+                        !backdropUrl && (
                             <div className="absolute inset-0 flex items-center justify-center">
-                                <img
-                                    src={channel.stream_icon}
-                                    alt=""
-                                    onError={(e) =>
-                                        (e.currentTarget.style.display =
-                                            'none')
-                                    }
-                                    style={{
-                                        maxWidth: 200,
-                                        maxHeight: 140,
-                                        objectFit: 'contain',
-                                        opacity: backdropUrl ? 0.85 : 0.5,
-                                        filter:
-                                            'drop-shadow(0 8px 36px rgba(0,0,0,0.65)) drop-shadow(0 0 24px rgba(93,200,255,0.35))',
-                                    }}
+                                <TvIcon
+                                    size={48}
+                                    strokeWidth={1.4}
+                                    color="rgba(255,255,255,0.16)"
                                 />
                             </div>
-                        ) : (
-                            !backdropUrl && (
-                                <div className="absolute inset-0 flex items-center justify-center">
-                                    <TvIcon
-                                        size={48}
-                                        strokeWidth={1.4}
-                                        color="rgba(255,255,255,0.16)"
-                                    />
-                                </div>
-                            )
-                        )}
-                    </div>
-                )}
+                        )
+                    )}
+                </div>
             </div>
 
             {/* Bleeding gradient — video tapers into the page background

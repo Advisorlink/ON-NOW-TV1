@@ -4,6 +4,7 @@ import {
     getCreds,
     getLiveCategories,
     getLiveStreams,
+    getFullEpg,
     setCachedCategories,
     setCachedStreams,
 } from '@/lib/livetv';
@@ -38,7 +39,7 @@ export function markBootstrapped() {
  */
 export default function LiveTVBootstrap({ onDone }) {
     const [stage, setStage] = useState('connecting');
-    const [stats, setStats] = useState({ cats: 0, channels: 0 });
+    const [stats, setStats] = useState({ cats: 0, channels: 0, epg: 0 });
     const [error, setError] = useState(null);
     const ranRef = useRef(false);
 
@@ -89,6 +90,32 @@ export default function LiveTVBootstrap({ onDone }) {
                         // to freeze during the localStorage writes.
                         await new Promise((r) => setTimeout(r, 0));
                     }
+                }
+
+                // Pre-warm full EPG for the top 100 channels in the
+                // catalogue (Xtream returns them roughly in channel-
+                // number order, so this is the most-likely-watched
+                // slice).  Stored in localStorage by getFullEpg so
+                // the side panel pops INSTANTLY for those channels.
+                setStage('epg');
+                const epgQueue = all.slice(0, 100);
+                let epgDone = 0;
+                while (epgQueue.length) {
+                    if (cancel) return;
+                    const batch = epgQueue.splice(0, 5);
+                    await Promise.all(
+                        batch.map(async (ch) => {
+                            try {
+                                await getFullEpg(creds, ch.stream_id);
+                            } catch {
+                                /* ignore — individual failures are fine */
+                            }
+                        })
+                    );
+                    epgDone += batch.length;
+                    setStats((s) => ({ ...s, epg: epgDone }));
+                    // Small yield between batches.
+                    await new Promise((r) => setTimeout(r, 30));
                 }
 
                 setStage('done');
@@ -184,6 +211,7 @@ export default function LiveTVBootstrap({ onDone }) {
                         done={
                             stage === 'channels' ||
                             stage === 'indexing' ||
+                            stage === 'epg' ||
                             stage === 'done'
                         }
                         count={stats.cats}
@@ -192,14 +220,25 @@ export default function LiveTVBootstrap({ onDone }) {
                     <Step
                         label="Loading channels"
                         active={stage === 'channels'}
-                        done={stage === 'indexing' || stage === 'done'}
+                        done={
+                            stage === 'indexing' ||
+                            stage === 'epg' ||
+                            stage === 'done'
+                        }
                         count={stats.channels}
                         countLabel="channels"
                     />
                     <Step
                         label="Building the offline cache"
                         active={stage === 'indexing'}
+                        done={stage === 'epg' || stage === 'done'}
+                    />
+                    <Step
+                        label="Pre-loading TV guide"
+                        active={stage === 'epg'}
                         done={stage === 'done'}
+                        count={stats.epg}
+                        countLabel="channels"
                     />
                 </div>
 
@@ -313,6 +352,7 @@ function stageTitle(s) {
     if (s === 'categories') return 'Loading categories';
     if (s === 'channels') return 'Loading channels';
     if (s === 'indexing') return 'Building cache';
+    if (s === 'epg') return 'Loading TV guide';
     if (s === 'done') return 'All set!';
     return 'Working…';
 }
@@ -322,6 +362,7 @@ function stageDescription(s) {
     if (s === 'categories') return 'Fetching channel groups';
     if (s === 'channels') return 'Downloading the full catalogue';
     if (s === 'indexing') return 'Saving for offline';
+    if (s === 'epg') return 'Caching schedules for popular channels';
     if (s === 'done') return 'Opening guide';
     return '';
 }
