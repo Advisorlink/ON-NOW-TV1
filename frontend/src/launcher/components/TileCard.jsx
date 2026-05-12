@@ -1,10 +1,15 @@
 import React from 'react';
 
 /**
- * Secondary tile — used for YouTube, Music, Browser, etc.
- * Same anatomy as the hero but compact: smaller type, no CTA pill.
+ * Rail card — Apple-TV-class app tile.
+ *
+ *   • 16:10 landscape, ~260 px wide
+ *   • Full-bleed background art, gradient scrim
+ *   • Title + tiny eyebrow at the bottom
+ *   • Focus state: subtle lift (translateY -6 px) + white 2 px ring
+ *     + scale 1.06 + soft halo
  */
-export default function TileCard({ tile, onActivate, riseDelay = 0 }) {
+export default function TileCard({ tile, onActivate, width = 260, riseDelay = 0 }) {
     if (!tile) return null;
     return (
         <button
@@ -12,25 +17,24 @@ export default function TileCard({ tile, onActivate, riseDelay = 0 }) {
             data-focusable="true"
             tabIndex={0}
             onClick={() => onActivate?.(tile)}
-            className="l-tile l-rise"
+            className="l-card l-rise"
             style={{
+                width,
                 animationDelay: `${riseDelay}ms`,
-                height: '100%',
-                ['--l-ember']: tile.accent || '#FF9E3D',
             }}
         >
             <div
-                className="l-tile-art"
+                className="l-card-art"
                 style={{ backgroundImage: `url(${tile.background})` }}
                 aria-hidden="true"
             />
-            <div className="l-tile-scrim" aria-hidden="true" />
+            <div className="l-card-scrim" aria-hidden="true" />
 
             <div
                 className="absolute inset-x-0 bottom-0 flex flex-col"
                 style={{
-                    padding: '0 22px 22px',
-                    gap: 8,
+                    padding: '0 16px 14px',
+                    gap: 4,
                 }}
             >
                 {tile.eyebrow && (
@@ -38,38 +42,48 @@ export default function TileCard({ tile, onActivate, riseDelay = 0 }) {
                         className="l-eyebrow"
                         style={{
                             fontSize: 9,
-                            letterSpacing: '0.28em',
-                            color: tile.accent || 'var(--l-ember)',
+                            letterSpacing: '0.20em',
+                            color: 'rgba(255,255,255,0.55)',
                         }}
                     >
                         {tile.eyebrow}
                     </div>
                 )}
                 <div
-                    className="l-display"
+                    className="l-title"
                     style={{
-                        fontSize: 'clamp(22px, 1.8vw, 30px)',
+                        fontSize: 19,
                         color: 'var(--l-fg-0)',
-                        textShadow: '0 3px 12px rgba(0,0,0,0.65)',
+                        textShadow: '0 2px 8px rgba(0,0,0,0.65)',
                     }}
                 >
                     {tile.title}
                 </div>
-                <p
-                    style={{
-                        fontSize: 12.5,
-                        lineHeight: 1.45,
-                        color: 'rgba(232, 240, 252, 0.7)',
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                        textShadow: '0 1px 4px rgba(0,0,0,0.6)',
-                    }}
-                >
-                    {tile.synopsis}
-                </p>
             </div>
+
+            {/* Update badge — top-right */}
+            {tile.latestVersion &&
+                tile.currentVersion &&
+                tile.latestVersion !== tile.currentVersion && (
+                    <span
+                        style={{
+                            position: 'absolute',
+                            top: 10,
+                            right: 10,
+                            padding: '4px 9px',
+                            borderRadius: 999,
+                            background: 'rgba(5, 7, 13, 0.78)',
+                            border: '1px solid rgba(255,255,255,0.22)',
+                            fontSize: 9,
+                            letterSpacing: '0.18em',
+                            textTransform: 'uppercase',
+                            fontWeight: 700,
+                            color: 'var(--l-fg-0)',
+                        }}
+                    >
+                        Update
+                    </span>
+                )}
         </button>
     );
 }

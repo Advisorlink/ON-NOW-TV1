@@ -1,48 +1,50 @@
 /* ===========================================================
- * OnNow Launcher — visual layer
+ * OnNow Launcher v2 — modern, Google-TV/Apple-TV inspired
  *
- * Scoped to .launcher-shell so it never bleeds into ON NOW TV V2.
- * Colours and tokens follow /app/design_guidelines.json
- *   theme:      Royal Indigo + Ember
- *   bg base:    #06080F
- *   surface:    #0C101C
- *   accent:     #FF9E3D
- *   focus ring: #FF9E3D
+ *   • No serif anywhere (clean Inter throughout)
+ *   • Full-bleed hero on top, horizontal app rail on the bottom
+ *   • Focus state = thin white outline + scale + soft halo
+ *     (no warm "ember" magazine glow)
+ *   • Subtle violet accent (#7C8CFF) for ambient highlights only,
+ *     never for type — keeps the surface premium-cold, not editorial
+ *
+ *  Scoped to .launcher-shell so it never bleeds into ON NOW TV V2.
  * =========================================================== */
 
 .launcher-shell {
-    --l-bg-0: #06080F;
-    --l-bg-1: #0C101C;
+    --l-bg-0: #05070D;
+    --l-bg-1: #0B0F1A;
     --l-bg-2: #141B2C;
-    --l-fg-0: #F8FAFC;
-    --l-fg-1: #C7CFDB;
+    --l-fg-0: #FFFFFF;
+    --l-fg-1: #D6DCE6;
     --l-fg-2: #8A93A4;
-    --l-fg-3: #5A6378;
-    --l-ember: #FF9E3D;
-    --l-ember-deep: #D17A22;
-    --l-ember-soft: rgba(255, 158, 61, 0.16);
+    --l-fg-3: #4D5566;
+    --l-accent: #B6C2FF;
+    --l-accent-deep: #7C8CFF;
     --l-border: rgba(255, 255, 255, 0.07);
     --l-border-strong: rgba(255, 255, 255, 0.18);
 
     background: var(--l-bg-0);
     color: var(--l-fg-0);
     font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-feature-settings: 'ss01' on, 'cv11' on;
     min-height: 100dvh;
     width: 100vw;
     overflow: hidden;
     position: relative;
+    letter-spacing: -0.005em;
 }
 
-/* Subtle texture / vignette behind everything to lift the flat
-   background into a "premium dark room" feel.  No blur — cheap. */
+/* Subtle ambient glow that follows the page focus — drawn behind
+   everything.  Cheap one-time render, no animation. */
 .launcher-shell::before {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
     background:
-        radial-gradient(circle at 20% 0%, rgba(255, 158, 61, 0.08) 0%, transparent 55%),
-        radial-gradient(circle at 85% 100%, rgba(93, 200, 255, 0.05) 0%, transparent 50%);
+        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(124, 140, 255, 0.10) 0%, transparent 60%),
+        radial-gradient(ellipse 80% 40% at 50% 100%, rgba(0, 0, 0, 0.55) 0%, transparent 60%);
     z-index: 0;
 }
 
@@ -52,118 +54,172 @@
 }
 
 /* ---- typography ---- */
-.l-display {
-    font-family: 'Vesper Display', 'Tenor Sans', serif;
-    font-weight: 400;
-    letter-spacing: -0.025em;
+.l-title {
+    font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.035em;
     line-height: 1.02;
 }
+.l-subtitle {
+    font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.45;
+}
 .l-eyebrow {
-    font-family: 'Vesper Mono', 'JetBrains Mono', ui-monospace, monospace;
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 11px;
-    letter-spacing: 0.26em;
+    font-weight: 600;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--l-fg-2);
 }
 .l-meta {
-    font-family: 'Vesper Mono', 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
-    letter-spacing: 0.18em;
-    color: var(--l-fg-2);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--l-fg-1);
+    font-variant-numeric: tabular-nums;
 }
 
-/* ---- tile base ---- */
-.l-tile {
+/* ---- hero ---- */
+.l-hero {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 0;
+    outline: none;
+    cursor: pointer;
+    text-align: left;
+    display: block;
+    background: var(--l-bg-1);
+    border: none;
+    /* hero has NO border treatment; it's edge-to-edge cinematic */
+}
+
+.l-hero-art {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center 28%;
+    transform: scale(1.02);
+    transition: transform 1200ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        filter 600ms ease-out;
+    filter: saturate(0.95) brightness(0.9);
+}
+.l-hero[data-focused='true'] .l-hero-art,
+.l-hero:focus-visible .l-hero-art {
+    transform: scale(1.04);
+    filter: saturate(1.05) brightness(1);
+}
+
+.l-hero-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(180deg, rgba(5, 7, 13, 0) 30%, rgba(5, 7, 13, 0.55) 70%, var(--l-bg-0) 100%),
+        linear-gradient(90deg, rgba(5, 7, 13, 0.78) 0%, rgba(5, 7, 13, 0.10) 55%, rgba(5, 7, 13, 0) 100%);
+}
+
+/* ---- app rail card ---- */
+.l-card {
     position: relative;
     overflow: hidden;
-    border-radius: 22px;
+    border-radius: 14px;
     background: var(--l-bg-1);
     border: 1px solid var(--l-border);
-    transition: transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1),
         border-color 120ms linear,
-        box-shadow 200ms ease-out;
+        box-shadow 220ms ease-out;
     outline: none;
     cursor: pointer;
     width: 100%;
     text-align: left;
     display: block;
+    aspect-ratio: 16 / 10;
 }
 
-.l-tile[data-focused='true'],
-.l-tile:focus-visible {
-    transform: scale(1.035);
-    border-color: var(--l-ember);
+.l-card[data-focused='true'],
+.l-card:focus-visible {
+    transform: translateY(-6px) scale(1.06);
+    border-color: rgba(255, 255, 255, 0.8);
     box-shadow:
-        0 18px 60px -22px rgba(0, 0, 0, 0.85),
-        0 0 0 1px var(--l-ember) inset,
-        0 0 38px -10px rgba(255, 158, 61, 0.55);
+        0 22px 60px -18px rgba(0, 0, 0, 0.85),
+        0 0 0 2px rgba(255, 255, 255, 0.95) inset,
+        0 0 30px -6px rgba(182, 194, 255, 0.55);
     z-index: 5;
 }
 
-/* Hero tile gets a slightly more dramatic lift so the focus is
-   unmistakable across a 3-metre room.  Still cheap — no blur. */
-.l-tile.l-tile-hero[data-focused='true'],
-.l-tile.l-tile-hero:focus-visible {
-    transform: scale(1.018);
-    box-shadow:
-        0 28px 90px -30px rgba(0, 0, 0, 0.9),
-        0 0 0 2px var(--l-ember) inset,
-        0 0 50px -8px rgba(255, 158, 61, 0.55);
-}
-
-/* The art layer — full bleed background image */
-.l-tile-art {
+.l-card-art {
     position: absolute;
     inset: 0;
     background-size: cover;
     background-position: center;
     transform: scale(1.02);
-    transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
-        filter 400ms ease-out;
-    filter: saturate(0.92) brightness(0.85);
+    transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        filter 300ms ease-out;
+    filter: saturate(0.92) brightness(0.82);
 }
-.l-tile[data-focused='true'] .l-tile-art,
-.l-tile:focus-visible .l-tile-art {
-    transform: scale(1.06);
+.l-card[data-focused='true'] .l-card-art,
+.l-card:focus-visible .l-card-art {
+    transform: scale(1.08);
     filter: saturate(1.05) brightness(1);
 }
 
-/* Gradient overlay so text stays readable */
-.l-tile-scrim {
+.l-card-scrim {
     position: absolute;
     inset: 0;
-    background:
-        linear-gradient(180deg, rgba(6, 8, 15, 0) 38%, rgba(6, 8, 15, 0.72) 78%, rgba(6, 8, 15, 0.94) 100%),
-        linear-gradient(90deg, rgba(6, 8, 15, 0.55) 0%, rgba(6, 8, 15, 0) 55%);
+    background: linear-gradient(180deg,
+        rgba(5, 7, 13, 0) 35%,
+        rgba(5, 7, 13, 0.72) 78%,
+        rgba(5, 7, 13, 0.94) 100%);
 }
 
-/* Subtle inner highlight along the top edge — premium chrome */
-.l-tile::after {
+/* Thin top inner-highlight — premium chrome */
+.l-card::after,
+.l-hero::after {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 22%);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 18%);
     mix-blend-mode: screen;
+}
+
+/* ---- "OPEN" pill on hero ---- */
+.l-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 22px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.97);
+    color: #05070D;
+    font-weight: 600;
+    font-size: 14px;
+    letter-spacing: -0.01em;
+    transition: transform 160ms ease-out, background-color 140ms ease-out;
+}
+.l-hero[data-focused='true'] .l-cta {
+    background: #fff;
+    box-shadow: 0 8px 28px -10px rgba(255, 255, 255, 0.45);
 }
 
 /* ---- entrance stagger ---- */
 @keyframes l-rise {
-    from {
-        opacity: 0;
-        transform: translateY(14px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
 }
-.l-rise {
-    animation: l-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+@keyframes l-fade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
 }
+.l-rise { animation: l-rise 540ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.l-fade { animation: l-fade 700ms ease-out both; }
 
-/* ---- focus ring (used by NON-tile elements: promo CTA, modal btns) ---- */
+/* ---- focus ring for non-card elements (modal buttons) ---- */
 .l-focus-ring {
     transition: transform 160ms ease-out, border-color 100ms linear,
         background-color 140ms ease-out, color 140ms ease-out;
@@ -172,43 +228,45 @@
 .l-focus-ring[data-focused='true'],
 .l-focus-ring:focus-visible {
     transform: scale(1.06);
-    border-color: var(--l-ember) !important;
-    box-shadow: 0 0 0 1px var(--l-ember) inset,
-        0 0 22px -6px rgba(255, 158, 61, 0.45);
+    border-color: rgba(255, 255, 255, 0.95) !important;
+    box-shadow:
+        0 0 0 2px rgba(255, 255, 255, 0.95) inset,
+        0 0 22px -6px rgba(182, 194, 255, 0.55);
 }
 
-/* ---- pulse on the live clock dot ---- */
+/* ---- live pulse dot ---- */
 @keyframes l-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.35; }
 }
-.l-pulse {
-    animation: l-pulse 1800ms ease-in-out infinite;
-}
+.l-pulse { animation: l-pulse 1800ms ease-in-out infinite; }
 
-/* ---- notification toast slide-in ---- */
+/* ---- notification toast ---- */
 @keyframes l-toast-in {
-    from {
-        opacity: 0;
-        transform: translateY(20px) translateX(8px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0) translateX(0);
-    }
+    from { opacity: 0; transform: translateY(20px) translateX(8px); }
+    to   { opacity: 1; transform: translateY(0) translateX(0); }
 }
-.l-toast {
-    animation: l-toast-in 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
+.l-toast { animation: l-toast-in 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
-/* ---- modal fade ---- */
-@keyframes l-modal-fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
+/* ---- modal ---- */
+@keyframes l-modal-fade  { from { opacity: 0; } to { opacity: 1; } }
 @keyframes l-modal-scale {
     from { opacity: 0; transform: scale(0.96); }
-    to { opacity: 1; transform: scale(1); }
+    to   { opacity: 1; transform: scale(1); }
 }
-.l-modal-bg { animation: l-modal-fade 200ms ease-out both; }
+.l-modal-bg   { animation: l-modal-fade 200ms ease-out both; }
 .l-modal-card { animation: l-modal-scale 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* ---- rail (horizontal scroller) ---- */
+.l-rail {
+    display: flex;
+    gap: 18px;
+    overflow-x: auto;
+    overflow-y: visible;
+    padding: 18px 64px 24px;
+    scroll-behavior: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.l-rail::-webkit-scrollbar { display: none; }
+.l-rail > * { flex: 0 0 auto; }

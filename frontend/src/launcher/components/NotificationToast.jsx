@@ -30,10 +30,10 @@ export default function NotificationToast({
                 padding: 18,
                 paddingRight: 22,
                 borderRadius: 16,
-                background: 'rgba(12,16,28,0.92)',
-                border: '1px solid rgba(255,158,61,0.32)',
+                background: 'rgba(11,15,26,0.94)',
+                border: '1px solid rgba(255,255,255,0.12)',
                 boxShadow:
-                    '0 18px 60px -20px rgba(0,0,0,0.85), 0 0 38px -10px rgba(255,158,61,0.20)',
+                    '0 18px 60px -20px rgba(0,0,0,0.85), 0 0 38px -10px rgba(182,194,255,0.16)',
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: 14,
@@ -47,9 +47,9 @@ export default function NotificationToast({
                     height: 40,
                     borderRadius: 12,
                     background:
-                        'linear-gradient(135deg, rgba(255,158,61,0.22), rgba(255,158,61,0.04))',
-                    border: '1px solid rgba(255,158,61,0.4)',
-                    color: 'var(--l-ember)',
+                        'linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.04))',
+                    border: '1px solid rgba(255,255,255,0.22)',
+                    color: 'var(--l-fg-0)',
                 }}
             >
                 <Bell size={18} strokeWidth={1.7} />

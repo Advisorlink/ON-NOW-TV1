@@ -41,14 +41,14 @@ export default function ApkUpdateModal({ tile, onInstall, onLater }) {
             <div
                 className="l-modal-card"
                 style={{
-                    width: 'min(560px, 100%)',
-                    padding: '44px 48px 36px',
-                    borderRadius: 24,
+                    width: 'min(520px, 100%)',
+                    padding: '40px 44px 32px',
+                    borderRadius: 20,
                     background:
-                        'linear-gradient(180deg, rgba(20,27,44,1) 0%, rgba(12,16,28,1) 100%)',
-                    border: '1px solid rgba(255,255,255,0.08)',
+                        'linear-gradient(180deg, rgba(20,27,44,1) 0%, rgba(11,15,26,1) 100%)',
+                    border: '1px solid rgba(255,255,255,0.10)',
                     boxShadow:
-                        '0 40px 120px -30px rgba(0,0,0,0.9), 0 0 80px -30px rgba(255,158,61,0.25)',
+                        '0 40px 120px -30px rgba(0,0,0,0.9), 0 0 80px -30px rgba(182,194,255,0.20)',
                     textAlign: 'center',
                     position: 'relative',
                 }}
@@ -56,29 +56,32 @@ export default function ApkUpdateModal({ tile, onInstall, onLater }) {
                 <span
                     className="flex items-center justify-center"
                     style={{
-                        width: 64,
-                        height: 64,
-                        borderRadius: 18,
-                        margin: '0 auto 22px',
+                        width: 56,
+                        height: 56,
+                        borderRadius: 16,
+                        margin: '0 auto 20px',
                         background:
-                            'linear-gradient(135deg, rgba(255,158,61,0.22), rgba(255,158,61,0.05))',
-                        border: '1px solid rgba(255,158,61,0.4)',
-                        boxShadow: '0 0 32px rgba(255,158,61,0.30) inset',
-                        color: 'var(--l-ember)',
+                            'linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0.04))',
+                        border: '1px solid rgba(255,255,255,0.22)',
+                        color: 'var(--l-fg-0)',
                     }}
                 >
-                    <Download size={28} strokeWidth={1.6} />
+                    <Download size={24} strokeWidth={1.8} />
                 </span>
 
-                <div className="l-eyebrow" style={{ marginBottom: 10 }}>
+                <div
+                    className="l-eyebrow"
+                    style={{ marginBottom: 8, color: 'var(--l-fg-2)' }}
+                >
                     Update available
                 </div>
                 <h2
-                    className="l-display"
+                    className="l-title"
                     style={{
-                        fontSize: 32,
-                        marginBottom: 10,
+                        fontSize: 26,
+                        marginBottom: 8,
                         color: 'var(--l-fg-0)',
+                        fontWeight: 700,
                     }}
                 >
                     {tile.title}
@@ -95,11 +98,16 @@ export default function ApkUpdateModal({ tile, onInstall, onLater }) {
                 </div>
                 <div
                     className="l-meta flex items-center justify-center"
-                    style={{ gap: 14, marginBottom: 28 }}
+                    style={{
+                        gap: 12,
+                        marginBottom: 26,
+                        fontSize: 12,
+                        color: 'var(--l-fg-2)',
+                    }}
                 >
                     <span>v{tile.currentVersion}</span>
-                    <span style={{ color: 'var(--l-ember)' }}>→</span>
-                    <span style={{ color: 'var(--l-fg-0)' }}>
+                    <span style={{ color: 'var(--l-accent)' }}>→</span>
+                    <span style={{ color: 'var(--l-fg-0)', fontWeight: 600 }}>
                         v{tile.latestVersion}
                     </span>
                     <span style={{ color: 'var(--l-fg-3)' }}>·</span>
@@ -108,7 +116,7 @@ export default function ApkUpdateModal({ tile, onInstall, onLater }) {
 
                 <div
                     className="flex items-center justify-center"
-                    style={{ gap: 14 }}
+                    style={{ gap: 12 }}
                 >
                     <button
                         ref={installRef}
@@ -118,13 +126,13 @@ export default function ApkUpdateModal({ tile, onInstall, onLater }) {
                         onClick={() => onInstall?.(tile)}
                         className="l-focus-ring"
                         style={{
-                            padding: '14px 30px',
+                            padding: '13px 28px',
                             borderRadius: 999,
-                            background: 'var(--l-ember)',
-                            color: '#1A0E00',
+                            background: '#fff',
+                            color: '#05070D',
                             fontWeight: 700,
                             fontSize: 14,
-                            letterSpacing: '0.02em',
+                            letterSpacing: '-0.01em',
                             border: '1px solid transparent',
                             cursor: 'pointer',
                         }}
@@ -138,14 +146,14 @@ export default function ApkUpdateModal({ tile, onInstall, onLater }) {
                         onClick={onLater}
                         className="l-focus-ring"
                         style={{
-                            padding: '14px 30px',
+                            padding: '13px 28px',
                             borderRadius: 999,
                             background: 'transparent',
                             color: 'var(--l-fg-1)',
                             fontWeight: 600,
                             fontSize: 14,
-                            letterSpacing: '0.02em',
-                            border: '1px solid rgba(255,255,255,0.18)',
+                            letterSpacing: '-0.01em',
+                            border: '1px solid rgba(255,255,255,0.20)',
                             cursor: 'pointer',
                         }}
                     >
@@ -156,9 +164,10 @@ export default function ApkUpdateModal({ tile, onInstall, onLater }) {
                 <div
                     className="l-meta"
                     style={{
-                        marginTop: 22,
+                        marginTop: 20,
                         color: 'var(--l-fg-3)',
                         fontSize: 11,
+                        fontWeight: 500,
                     }}
                 >
                     Installs over the existing app · keeps your settings

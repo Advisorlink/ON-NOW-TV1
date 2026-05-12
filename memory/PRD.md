@@ -1,4 +1,34 @@
-## 2026-02-12 — OnNow Launcher v0 design prototype shipped
+## 2026-02-12 — OnNow Launcher v0.2 (modern redesign)
+
+User feedback on v0.1: "old school" — the ember/serif "luxury magazine" treatment was wrong direction. Rebuilt as Apple-TV / Google-TV style.
+
+**Changes:**
+- Full-bleed cinematic hero takes top ~70 % of viewport. No more bordered tile-in-a-grid.
+- Horizontal app rail along the bottom (5 tiles visible at 1920 px, more scroll horizontally). Landscape 16:10 cards.
+- Typography: **Inter sans-serif throughout** (font-weight 600/700 for headings, tight `-0.035em` tracking). Dropped Vesper Display serif.
+- Accent shifted from warm ember `#FF9E3D` to cool violet `#B6C2FF` (used only on the small eyebrow line + ambient page glow).
+- Focus state: **white 2 px ring + translateY(-6 px) scale(1.06) + soft violet halo** (was: ember glow). Reads more like Apple-TV than a magazine.
+- Promo banner removed from home view (was clashing with the cleaner aesthetic). Will re-introduce as either a secondary rail above the apps, or as an admin-pushed toast.
+
+**Files rewritten (overwrite=true):**
+- `/app/frontend/src/launcher/launcher.css`
+- `/app/frontend/src/launcher/LauncherHome.jsx`
+- `/app/frontend/src/launcher/components/HeroTile.jsx`
+- `/app/frontend/src/launcher/components/TileCard.jsx`
+
+**Files modified:**
+- `/app/frontend/src/launcher/components/ApkUpdateModal.jsx` (modern style — white CTA, no ember)
+- `/app/frontend/src/launcher/components/NotificationToast.jsx` (modern style — neutral border, no ember)
+
+Awaiting user reaction. Possible next iterations the user might want:
+- Add a "Continue Watching" rail above "Your apps" (pulling last-watched from ON NOW TV V2)
+- Wider hero with a dynamic carousel of features
+- Tighter / wider rail tile sizes
+- Different accent color (cyan to match ON NOW TV V2, or stay distinct with violet)
+
+---
+
+
 
 **New project started:** OnNow Launcher — a custom Android TV home-screen replacement that the user will ship pre-installed on their client TV boxes. Will eventually live in its own GitHub repo. Built in `/app/frontend/src/launcher/` for now, with a `/launcher` preview route, so the user can see and react to the design before we commit to building out the backend / admin portal / Kotlin shell.
 

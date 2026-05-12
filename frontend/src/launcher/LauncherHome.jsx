@@ -4,40 +4,31 @@ import './launcher.css';
 import HeroTile from './components/HeroTile';
 import TileCard from './components/TileCard';
 import ClockStatusBar from './components/ClockStatusBar';
-import PromoBanner from './components/PromoBanner';
 import NotificationToast from './components/NotificationToast';
 import ApkUpdateModal from './components/ApkUpdateModal';
 import {
     heroTile,
     secondaryTiles,
-    promo,
     notifications as initialNotifications,
 } from './data/mockTiles';
 
 /**
- * OnNow Launcher — Android TV home screen replacement.
+ * OnNow Launcher home — Apple-TV / Google-TV style.
  *
- * Visual prototype: real components, real focus model, real motion,
- * mock data.  Wired to the existing spatial-focus hook so D-pad
- * navigation works straight away.
- *
- *   ┌───────────────────────────────────────────────────────────┐
+ *   ┌────────────────────────────────────────────────────────────┐
  *   │  ONNOW                                  Wi-Fi · Bat · TIME │
  *   │                                                            │
- *   │  ┌─────────────────────────────────┐  ┌─────────────────┐  │
- *   │  │                                 │  │  YouTube         │  │
- *   │  │       ON NOW TV V2 (hero)       │  │                  │  │
- *   │  │                                 │  └─────────────────┘  │
- *   │  │                                 │  ┌─────────────────┐  │
- *   │  │  synopsis · [Open]  · Press OK  │  │  Music           │  │
- *   │  └─────────────────────────────────┘  └─────────────────┘  │
+ *   │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ HERO (full-bleed) ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │
+ *   │ ▓                                                       ▓ │
+ *   │ ▓   FEATURED                                            ▓ │
+ *   │ ▓   ON NOW TV V2                                        ▓ │
+ *   │ ▓   synopsis goes here                                  ▓ │
+ *   │ ▓   [ ▶ Open ]   Press OK                               ▓ │
+ *   │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │
  *   │                                                            │
- *   │  ┌────────────┐  ┌────────────┐  ┌────────────┐            │
- *   │  │  Browser   │  │  All apps  │  │  Settings  │            │
- *   │  └────────────┘  └────────────┘  └────────────┘            │
- *   │                                                            │
- *   │  ┌──────────────  promo banner  ──────────────────────┐    │
- *   │  └────────────────────────────────────────────────────┘    │
+ *   │  YOUR APPS                                                 │
+ *   │  ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌─────...    │
+ *   │  └──────┘ └──────┘ └──────┘ └──────┘ └──────┘ └─────...    │
  *   └────────────────────────────────────────────────────────────┘
  */
 export default function LauncherHome() {
@@ -48,7 +39,6 @@ export default function LauncherHome() {
 
     const handleActivate = useCallback((tile) => {
         if (!tile) return;
-        // Headline tile with an available update → modal
         if (
             tile.latestVersion &&
             tile.currentVersion &&
@@ -57,8 +47,7 @@ export default function LauncherHome() {
             setUpdateTile(tile);
             return;
         }
-        // Real launcher will call the Android host to start the
-        // package.  In the web preview we just log it.
+        // Native shell would start the package here.  Web preview: log.
         // eslint-disable-next-line no-console
         console.log('[launcher] activate', tile.id, tile.targetPackage);
     }, []);
@@ -67,131 +56,121 @@ export default function LauncherHome() {
         setToasts((list) => list.filter((t) => t.id !== id));
     }, []);
 
+    // Hero is 64 % of viewport height — leaves room for the rail
+    // below and a comfortable margin.  Rail itself is 280 px (card
+    // 160 px tall + label + padding).
+    const heroHeight = 'calc(100dvh - 320px)';
+
     return (
         <div className="launcher-shell" data-testid="launcher-home">
-            {/* ===== TOP BAR — brand + clock cluster ===== */}
+            {/* ===== TOP CHROME — brand + clock ===== */}
             <header
-                className="absolute top-0 left-0 right-0 flex items-center justify-between"
+                className="absolute top-0 left-0 right-0 flex items-center justify-between l-fade"
                 style={{
-                    padding: '38px 64px 0',
+                    padding: '34px 64px 0',
                     zIndex: 4,
                 }}
             >
-                <div className="flex items-center" style={{ gap: 14 }}>
+                <div className="flex items-center" style={{ gap: 12 }}>
                     <span
                         className="flex items-center justify-center"
                         style={{
-                            width: 42,
-                            height: 42,
-                            borderRadius: 12,
+                            width: 40,
+                            height: 40,
+                            borderRadius: 11,
                             background:
-                                'linear-gradient(135deg, rgba(255,158,61,0.22), rgba(255,158,61,0.05))',
-                            border: '1px solid rgba(255,158,61,0.4)',
-                            color: 'var(--l-ember)',
-                            fontFamily: 'Vesper Display, serif',
-                            fontSize: 20,
-                            letterSpacing: '-0.04em',
+                                'linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.04))',
+                            border: '1px solid rgba(255,255,255,0.18)',
+                            color: 'var(--l-fg-0)',
+                            fontWeight: 800,
+                            fontSize: 14,
+                            letterSpacing: '-0.02em',
                         }}
                     >
                         ON
                     </span>
                     <div>
                         <div
-                            className="l-display"
+                            className="l-title"
                             style={{
-                                fontSize: 22,
+                                fontSize: 19,
                                 lineHeight: 1,
                                 color: 'var(--l-fg-0)',
+                                fontWeight: 700,
                             }}
                         >
                             OnNow
                         </div>
                         <div
                             className="l-eyebrow"
-                            style={{ marginTop: 4, fontSize: 9 }}
+                            style={{
+                                marginTop: 4,
+                                fontSize: 9,
+                                color: 'var(--l-fg-3)',
+                            }}
                         >
-                            Launcher · v0.1
+                            Launcher · v0.2
                         </div>
                     </div>
                 </div>
                 <ClockStatusBar />
             </header>
 
-            {/* ===== MAIN GRID ===== */}
-            <main
+            {/* ===== HERO (top 65 %) ===== */}
+            <HeroTile
+                tile={heroTile}
+                onActivate={handleActivate}
+                height={heroHeight}
+            />
+
+            {/* ===== APP RAIL (bottom 35 %) ===== */}
+            <section
                 style={{
-                    paddingTop: 122,
-                    paddingLeft: 64,
-                    paddingRight: 64,
-                    paddingBottom: 42,
-                    height: '100dvh',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 24,
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    paddingBottom: 16,
+                    background:
+                        'linear-gradient(180deg, rgba(5,7,13,0) 0%, rgba(5,7,13,0.75) 18%, var(--l-bg-0) 50%)',
                 }}
             >
-                {/* Row 1 — hero + right secondaries (fixed height so the
-                    page never overflows a 1080p TV). */}
+                {/* Rail label */}
                 <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr)',
-                        gap: 24,
-                        height: 470,
-                    }}
+                    className="flex items-baseline justify-between l-fade"
+                    style={{ padding: '8px 64px 0' }}
                 >
-                    <HeroTile
-                        tile={heroTile}
-                        onActivate={handleActivate}
-                        riseDelay={0}
-                    />
-                    <div
+                    <h2
+                        className="l-title"
                         style={{
-                            display: 'grid',
-                            gridTemplateRows: '1fr 1fr',
-                            gap: 24,
+                            fontSize: 22,
+                            color: 'var(--l-fg-0)',
+                            letterSpacing: '-0.02em',
                         }}
                     >
-                        {secondaryTiles.slice(0, 2).map((t, i) => (
-                            <TileCard
-                                key={t.id}
-                                tile={t}
-                                onActivate={handleActivate}
-                                riseDelay={80 + i * 70}
-                            />
-                        ))}
-                    </div>
+                        Your apps
+                    </h2>
+                    <span
+                        className="l-eyebrow"
+                        style={{ color: 'var(--l-fg-3)' }}
+                    >
+                        {secondaryTiles.length} installed
+                    </span>
                 </div>
 
-                {/* Row 2 — additional secondaries */}
-                <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                        gap: 24,
-                        height: 200,
-                    }}
-                >
-                    {secondaryTiles.slice(2).map((t, i) => (
+                {/* Rail */}
+                <div className="l-rail" data-testid="launcher-rail">
+                    {secondaryTiles.map((t, i) => (
                         <TileCard
                             key={t.id}
                             tile={t}
                             onActivate={handleActivate}
-                            riseDelay={240 + i * 70}
+                            width={272}
+                            riseDelay={80 + i * 60}
                         />
                     ))}
                 </div>
-
-                {/* spacer pushes promo to bottom */}
-                <div style={{ flex: 1 }} />
-
-                {/* Row 3 — promo banner */}
-                <PromoBanner
-                    promo={promo}
-                    onActivate={handleActivate}
-                    riseDelay={460}
-                />
-            </main>
+            </section>
 
             {/* ===== OVERLAYS ===== */}
             {toasts.map((n) => (
