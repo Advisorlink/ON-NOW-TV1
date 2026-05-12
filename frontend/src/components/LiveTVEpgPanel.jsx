@@ -410,26 +410,9 @@ function EpgRow({
                     )}
                 </div>
             </div>
-            {isNow && (
-                <div
-                    className="relative mt-2 rounded-full overflow-hidden"
-                    style={{
-                        height: 2,
-                        background: 'rgba(255,255,255,0.12)',
-                    }}
-                >
-                    <div
-                        className="absolute inset-y-0 left-0 rounded-full"
-                        style={{
-                            width: `${pct}%`,
-                            background:
-                                'linear-gradient(90deg, var(--vesper-blue) 0%, var(--vesper-blue-bright) 100%)',
-                            boxShadow: '0 0 8px rgba(93,200,255,0.65)',
-                            transition: 'width 1s linear',
-                        }}
-                    />
-                </div>
-            )}
+            {/* Progress bar removed for the HK1 performance pass —
+                the 1 s linear width transition was causing the
+                "now" row to repaint every second. */}
         </button>
     );
 }

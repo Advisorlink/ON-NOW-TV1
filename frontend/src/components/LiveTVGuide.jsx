@@ -685,25 +685,11 @@ export default function LiveTVGuide({ onSignOut }) {
         return { total: pool.length, matches: count };
     }, [channels, allChannels, searchQ]);
 
-    // Fan-art backdrop for the hero — TMDB lookup based on the
-    // currently-airing program title.  Debounced so flipping
-    // through channels doesn't spam TMDB.
-    const [backdropUrl, setBackdropUrl] = useState(null);
-    useEffect(() => {
-        if (!currentEpg?.title) {
-            setBackdropUrl(null);
-            return undefined;
-        }
-        let cancel = false;
-        const t = setTimeout(async () => {
-            const url = await getProgramBackdrop(currentEpg.title);
-            if (!cancel) setBackdropUrl(url);
-        }, 350);
-        return () => {
-            cancel = true;
-            clearTimeout(t);
-        };
-    }, [currentEpg?.title]);
+    // Backdrop fetching DISABLED for the HK1 performance pass —
+    // the TMDB lookup + image decode was the second biggest culprit
+    // after the per-row logos.  Re-enable once we've confirmed the
+    // text-only channel column flies.
+    const backdropUrl = null;
 
     return (
         <div
@@ -954,56 +940,14 @@ function Hero({
                             'radial-gradient(circle at 30% 40%, rgba(93,200,255,0.10) 0%, rgba(6,8,15,0) 60%), #000',
                     }}
                 >
-                    {/* TMDB fan-art for the currently-airing
-                        program — fades in once available and
-                        sits BEHIND the centred channel logo */}
-                    {backdropUrl && (
-                        <img
-                            key={backdropUrl}
-                            src={backdropUrl}
-                            alt=""
-                            onError={(e) =>
-                                (e.currentTarget.style.display = 'none')
-                            }
-                            className="absolute inset-0 w-full h-full object-cover"
-                            style={{
-                                opacity: 0.45,
-                                filter: 'saturate(1.05)',
-                                animation:
-                                    'livetv-bd-fade 600ms ease-out both',
-                            }}
-                        />
-                    )}
-                    {/* Centred channel logo on top */}
-                    {channel?.stream_icon ? (
-                        <div className="absolute inset-0 flex items-center justify-center">
-                            <img
-                                src={channel.stream_icon}
-                                alt=""
-                                onError={(e) =>
-                                    (e.currentTarget.style.display = 'none')
-                                }
-                                style={{
-                                    maxWidth: 200,
-                                    maxHeight: 140,
-                                    objectFit: 'contain',
-                                    opacity: backdropUrl ? 0.85 : 0.5,
-                                    filter:
-                                        'drop-shadow(0 8px 36px rgba(0,0,0,0.65)) drop-shadow(0 0 24px rgba(93,200,255,0.35))',
-                                }}
-                            />
-                        </div>
-                    ) : (
-                        !backdropUrl && (
-                            <div className="absolute inset-0 flex items-center justify-center">
-                                <TvIcon
-                                    size={48}
-                                    strokeWidth={1.4}
-                                    color="rgba(255,255,255,0.16)"
-                                />
-                            </div>
-                        )
-                    )}
+                    {/*
+                     * Hero backdrop + centred channel logo
+                     * intentionally removed for the HK1 performance
+                     * pass.  Two <img> tags here were forcing image
+                     * decode + composite on every committed-channel
+                     * change.  The hero now just renders the meta
+                     * text on a flat surface — instant.
+                     */}
                 </div>
             </div>
 
@@ -1140,27 +1084,9 @@ function Hero({
                                     {currentEpg.description}
                                 </p>
                             )}
-                            {/* progress */}
-                            <div
-                                className="relative mt-3 rounded-full overflow-hidden"
-                                style={{
-                                    height: 3,
-                                    background: 'rgba(255,255,255,0.12)',
-                                    maxWidth: 360,
-                                }}
-                            >
-                                <div
-                                    className="absolute inset-y-0 left-0 rounded-full"
-                                    style={{
-                                        width: `${pct}%`,
-                                        background:
-                                            'linear-gradient(90deg, var(--vesper-blue) 0%, var(--vesper-blue-bright) 100%)',
-                                        boxShadow:
-                                            '0 0 12px rgba(93,200,255,0.55)',
-                                        transition: 'width 1s linear',
-                                    }}
-                                />
-                            </div>
+                            {/* Progress bar removed — animated
+                                CSS width transition was forcing the
+                                hero to repaint every second. */}
                             {nextEpg && (
                                 <div
                                     className="vesper-mono mt-2 truncate"
@@ -1279,52 +1205,14 @@ const ChannelRow = React.memo(function ChannelRow({
                 {channel.num || index + 1}
             </span>
 
-            <span
-                className="rounded-md shrink-0 flex items-center justify-center overflow-hidden"
-                style={{
-                    width: 52,
-                    height: 52,
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                }}
-            >
-                {channel.stream_icon ? (
-                    /*
-                     * Logo rendered as a CSS background, NOT an <img>.
-                     * On Android WebView every <img> is its own
-                     * compositor layer, and 50 of them in the visible
-                     * channel list meant ~50 paint hits on every D-pad
-                     * press — the main source of scroll lag.  Using a
-                     * background-image:
-                     *   • keeps the row to a single layer,
-                     *   • lets us pick a cheap image-rendering hint
-                     *     (the logos are 30-40 px on screen — bilinear
-                     *      filtering buys us almost no visual quality
-                     *      and a LOT of CPU on the HK1),
-                     *   • is auto-cached by the WebView like an <img>.
-                     */
-                    <span
-                        aria-hidden="true"
-                        style={{
-                            width: '100%',
-                            height: '100%',
-                            backgroundImage: `url(${channel.stream_icon})`,
-                            backgroundSize: 'contain',
-                            backgroundRepeat: 'no-repeat',
-                            backgroundPosition: 'center',
-                            imageRendering: 'optimizeSpeed',
-                            padding: 4,
-                            boxSizing: 'border-box',
-                        }}
-                    />
-                ) : (
-                    <TvIcon
-                        size={20}
-                        strokeWidth={1.5}
-                        color="var(--vesper-text-3)"
-                    />
-                )}
-            </span>
+            {/*
+             * Channel logo intentionally removed — even as a
+             * CSS background-image, 50 simultaneous decode/composite
+             * operations were tanking D-pad response on the HK1.
+             * The text-only row reads fine on a TV.  We can put a
+             * tiny logo back later as a preloaded sprite if we
+             * really want one.
+             */}
 
             <div className="flex-1 min-w-0">
                 <div
