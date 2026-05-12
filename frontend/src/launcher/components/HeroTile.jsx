@@ -1,18 +1,12 @@
 import React from 'react';
-import { Play, Sparkles } from 'lucide-react';
+import { Play } from 'lucide-react';
 
 /**
- * Featured hero — Apple-TV / Google-TV style, refined.
- *
- *   • Cinematic full-bleed art (cross-fades when featured tile changes)
- *   • Eyebrow line in the tile's accent colour
- *   • Big title with a subtle white→accent gradient (no flat purple)
- *   • Two-line synopsis, max 60 ch
- *   • CTA pill tinted with the tile's accent + soft glow
+ * Apple-TV-class hero.  Single beautiful cinematic image, white
+ * type, breathing space.  No gradients on text, no neon glows.
  */
 export default function HeroTile({ tile, onActivate, style }) {
     if (!tile) return null;
-    const accent = tile.ctaAccent || tile.brand || '#B6C2FF';
     const bg = tile.bg || tile.background;
     return (
         <button
@@ -24,7 +18,6 @@ export default function HeroTile({ tile, onActivate, style }) {
             className="l-hero l-fade"
             style={style}
         >
-            {/* Cross-fading backdrop */}
             <div
                 className="l-hero-art"
                 key={bg}
@@ -39,33 +32,29 @@ export default function HeroTile({ tile, onActivate, style }) {
             <div
                 className="absolute inset-x-0 bottom-0 flex flex-col"
                 style={{
-                    padding: '0 64px 60px',
+                    padding: '0 80px 72px',
                     gap: 18,
-                    maxWidth: 920,
+                    maxWidth: 1100,
                 }}
             >
-                <div className="flex items-center" style={{ gap: 10 }}>
-                    <Sparkles size={14} strokeWidth={2} color={accent} />
+                <div className="flex items-center" style={{ gap: 12 }}>
                     <span
                         className="l-eyebrow"
-                        style={{ color: accent }}
+                        style={{ color: 'rgba(255,255,255,0.68)' }}
                     >
                         {tile.eyebrow || 'Featured'}
                     </span>
                     {tile.vip && (
                         <span
                             style={{
-                                marginLeft: 6,
                                 padding: '3px 9px',
-                                borderRadius: 6,
+                                borderRadius: 5,
                                 fontSize: 9,
-                                letterSpacing: '0.28em',
+                                letterSpacing: '0.30em',
                                 fontWeight: 800,
                                 color: '#1A0F00',
                                 background:
                                     'linear-gradient(135deg, #FFE38A 0%, #F5C047 35%, #D69826 55%, #F5C047 75%, #FFE38A 100%)',
-                                boxShadow:
-                                    '0 0 18px -4px rgba(245,192,71,0.55), 0 0 0 1px rgba(255,255,255,0.4) inset',
                             }}
                         >
                             VIP
@@ -74,18 +63,12 @@ export default function HeroTile({ tile, onActivate, style }) {
                 </div>
 
                 <h1
-                    className="l-display l-hero-text"
+                    className="l-display"
                     style={{
-                        fontSize: 'clamp(64px, 6.2vw, 104px)',
+                        fontSize: 'clamp(72px, 6.8vw, 112px)',
                         maxWidth: '14ch',
-                        background: `linear-gradient(180deg, #ffffff 0%, #ffffff 50%, ${accent} 100%)`,
-                        WebkitBackgroundClip: 'text',
-                        backgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                        filter:
-                            'drop-shadow(0 8px 28px rgba(0,0,0,0.7)) drop-shadow(0 0 32px ' +
-                            accent +
-                            '40)',
+                        color: '#FFFFFF',
+                        textShadow: '0 4px 24px rgba(0,0,0,0.55)',
                     }}
                 >
                     {tile.title}
@@ -94,10 +77,10 @@ export default function HeroTile({ tile, onActivate, style }) {
                 <p
                     className="l-subtitle"
                     style={{
-                        fontSize: 18,
-                        color: 'rgba(232, 240, 252, 0.92)',
-                        maxWidth: 620,
-                        textShadow: '0 2px 8px rgba(0,0,0,0.7)',
+                        fontSize: 19,
+                        color: 'rgba(255, 255, 255, 0.86)',
+                        maxWidth: 640,
+                        textShadow: '0 2px 10px rgba(0,0,0,0.6)',
                     }}
                 >
                     {tile.synopsis}
@@ -105,25 +88,18 @@ export default function HeroTile({ tile, onActivate, style }) {
 
                 <div
                     className="flex items-center"
-                    style={{ gap: 18, marginTop: 12 }}
+                    style={{ gap: 22, marginTop: 14 }}
                 >
-                    <span
-                        className="l-cta"
-                        style={{
-                            background: `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, ${accent} 70%, white) 100%)`,
-                            color: '#05070D',
-                            boxShadow: `0 14px 38px -12px ${accent}80, 0 0 0 1px rgba(255,255,255,0.15) inset`,
-                        }}
-                    >
+                    <span className="l-cta">
                         <Play size={15} fill="currentColor" />
                         {tile.cta || 'Open'}
                     </span>
                     <span
                         className="l-meta"
                         style={{
-                            color: 'rgba(232,240,252,0.55)',
+                            color: 'rgba(255,255,255,0.5)',
                             fontSize: 12,
-                            letterSpacing: '0.12em',
+                            letterSpacing: '0.06em',
                             textTransform: 'uppercase',
                             fontWeight: 500,
                         }}

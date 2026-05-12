@@ -1,3 +1,38 @@
+## 2026-02-12 — OnNow Launcher v0.5 (Apple-TV class)
+
+User feedback: v0.4 (fun edition) was the wrong direction. Wanted "proper, really high-end luxury Apple TV product-design feel".
+
+**Direction reversal — restraint over excitement:**
+- **Removed**: floating pink/blue orbs, animated tile shimmer, rainbow gradient on the hero title, Bricolage Grotesque playful font, ember/violet accents.
+- **Switched to**: pure black `#000`, SF Pro Display (via `-apple-system` → Inter Display fallback), flat-white hero titles with a single drop shadow, near-monochrome token palette.
+
+**Tile redesign — Apple-TV "Pick of the Week" model:**
+- Each tile now uses the same photographic backdrop as its hero, with a soft brand-tinted `mix-blend: soft-light` overlay (not a flat colour block).
+- Focus state: scale 1.08 + translateY(-10px) + **3 px inner white frame + clean shadow** (no neon glow).
+- 320 × 200 px, 16:10 — Apple's content tile proportions.
+- VIP foil ribbon kept, but now the ONLY warm-coloured element on the page.
+
+**Hero changes:**
+- Display font 72–112 px (was 64–104) — more breathing room.
+- Single white drop shadow on the title (`0 4px 24px rgba(0,0,0,0.55)`) replacing the multi-colour glow.
+- Subtitle 19 px, max 640 ch.
+- CTA pill is now a frosted white (`backdrop-blur 6px`) — feels glassy / Apple-like.
+
+**Motion**:
+- Tile entrance is now a 480 ms rise (was 580 ms with bigger movement) — calmer.
+- No background motion at all — page is still until the user interacts.
+
+**Files rewritten:**
+- `/app/frontend/src/launcher/launcher.css`
+- `/app/frontend/src/launcher/components/TileCard.jsx`
+- `/app/frontend/src/launcher/components/HeroTile.jsx`
+
+**Files modified:**
+- `/app/frontend/src/launcher/LauncherHome.jsx` (tighter padding, rail label simplified to "Apps", taller hero allowance)
+
+---
+
+
 ## 2026-02-12 — OnNow Launcher v0.4 (FUN edition)
 
 User feedback: v0.3 was "boring / old school", wanted "vibrant, fun, cool" with better fonts and better backdrops.

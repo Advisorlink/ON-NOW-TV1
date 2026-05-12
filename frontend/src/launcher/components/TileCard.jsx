@@ -2,84 +2,69 @@ import React from 'react';
 import TileLogo from './TileLogo';
 
 /**
- * Rail tile — brand-coloured block, not a photo card.
+ * Apple-TV-class tile.
  *
- *   • Diagonal brand gradient (top-left deep → bottom-right vibrant)
- *   • Centered wordmark / glyph rendered by <TileLogo>
- *   • Inner top highlight + outer edge-glow for foil finish
- *   • Optional gold "VIP" foil ribbon top-right
- *   • Focus: lift, white 2 px ring, slightly amplified brand glow
+ * Anatomy (bottom → top):
+ *   1. real photographic backdrop (the same `bg` the hero uses)
+ *   2. soft brand tint (mix-blend: soft-light, opacity 0.55) so a
+ *      pink Music tile still reads as pink without losing the art
+ *   3. dark bottom scrim for readability
+ *   4. centred wordmark + (optional) gold VIP ribbon
+ *   5. focused state lifts + draws a 3 px inner white frame,
+ *      no neon halo
+ *
+ * Tiles are LANDSCAPE 16:10, roughly 320 × 200 px in the rail —
+ * matches the proportions of Apple's content tiles.
  */
 export default function TileCard({
     tile,
     onActivate,
-    width = 296,
-    height = 184,
+    width = 320,
+    height = 200,
     riseDelay = 0,
-    compactLogo = false,
 }) {
     if (!tile) return null;
-    const g = tile.gradient || ['#0B0F1A', '#141B2C', '#2A3550'];
+    const brand = tile.brand || '#7C8CFF';
+    const bg = tile.bg || tile.background;
     return (
         <button
             data-testid={`launcher-tile-${tile.id}`}
             data-focusable="true"
             tabIndex={0}
             onClick={() => onActivate?.(tile)}
-            className="l-card-brand l-rise"
+            className="l-tile l-rise"
             style={{
                 width,
                 height,
-                /* Stagger entrance; shimmer starts immediately. The
-                   combined animation declaration lives in launcher.css
-                   under `.l-card-brand.l-rise`. */
-                animationDelay: `${riseDelay}ms, 0ms`,
-                /* Multi-stop diagonal gradient — the `l-tile-shimmer`
-                   animation in launcher.css slides the 220% × 220%
-                   background, producing a slow "alive" sheen. */
-                background: `
-                    linear-gradient(135deg, ${g[0]} 0%, ${g[1]} 40%, ${g[2]} 70%, ${g[1]} 100%)
-                `,
-                ['--l-card-glow']: tile.brand || '#C6B1FF',
+                animationDelay: `${riseDelay}ms`,
             }}
         >
-            {/* Inner top highlight — foil reflection */}
-            <span
+            <div
+                className="l-tile-art"
+                style={{ backgroundImage: `url(${bg})` }}
+                aria-hidden="true"
+            />
+            {/* Brand tint */}
+            <div
                 aria-hidden="true"
                 style={{
                     position: 'absolute',
                     inset: 0,
-                    borderRadius: 'inherit',
-                    pointerEvents: 'none',
-                    background: `
-                        linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 24%),
-                        radial-gradient(ellipse 80% 60% at 50% 110%, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 60%)
-                    `,
+                    background: `linear-gradient(135deg, ${brand}40 0%, transparent 60%, ${brand}20 100%)`,
+                    mixBlendMode: 'soft-light',
                 }}
             />
+            <div className="l-tile-scrim" aria-hidden="true" />
 
-            {/* Subtle vignette so the logo pops */}
-            <span
-                aria-hidden="true"
-                style={{
-                    position: 'absolute',
-                    inset: 0,
-                    borderRadius: 'inherit',
-                    pointerEvents: 'none',
-                    background:
-                        'radial-gradient(ellipse 60% 60% at 50% 55%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.32) 100%)',
-                }}
-            />
-
-            {/* Logo */}
+            {/* Centred wordmark */}
             <span
                 className="absolute inset-0 flex items-center justify-center"
-                style={{ padding: 18 }}
+                style={{ padding: 20 }}
             >
                 <TileLogo
                     kind={tile.logoKind}
                     brand={tile.brand}
-                    compact={compactLogo}
+                    compact
                 />
             </span>
 
@@ -97,13 +82,15 @@ export default function TileCard({
                             left: 12,
                             padding: '4px 10px',
                             borderRadius: 999,
-                            background: 'rgba(5,7,13,0.78)',
+                            background: 'rgba(0,0,0,0.65)',
                             border: '1px solid rgba(255,255,255,0.22)',
                             fontSize: 9,
                             letterSpacing: '0.18em',
                             textTransform: 'uppercase',
                             fontWeight: 700,
-                            color: 'var(--l-fg-0)',
+                            color: '#fff',
+                            backdropFilter: 'blur(6px)',
+                            WebkitBackdropFilter: 'blur(6px)',
                         }}
                     >
                         Update

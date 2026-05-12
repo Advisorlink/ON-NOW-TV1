@@ -152,7 +152,7 @@ export default function LauncherHome() {
                     top: 0,
                     left: 78,
                     right: 0,
-                    height: 'calc(100dvh - 280px)',
+                    height: 'calc(100dvh - 304px)',
                 }}
             />
 
@@ -163,32 +163,26 @@ export default function LauncherHome() {
                     left: 78,
                     right: 0,
                     bottom: 0,
-                    paddingBottom: 28,
+                    paddingBottom: 32,
                     background:
-                        'linear-gradient(180deg, rgba(5,7,13,0) 0%, rgba(5,7,13,0.85) 22%, var(--l-bg-0) 52%)',
+                        'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.85) 28%, var(--l-bg-0) 60%)',
                 }}
             >
                 <div
                     className="flex items-baseline justify-between l-fade"
-                    style={{ padding: '8px 56px 8px' }}
+                    style={{ padding: '12px 56px 4px' }}
                 >
                     <h2
                         className="l-title"
                         style={{
-                            fontSize: 18,
+                            fontSize: 22,
                             color: 'var(--l-fg-0)',
-                            letterSpacing: '-0.01em',
-                            fontWeight: 600,
+                            fontWeight: 700,
+                            letterSpacing: '-0.025em',
                         }}
                     >
-                        Your apps
+                        Apps
                     </h2>
-                    <span
-                        className="l-eyebrow"
-                        style={{ color: 'var(--l-fg-3)' }}
-                    >
-                        {featuredTiles.length} apps · scroll →
-                    </span>
                 </div>
 
                 <div className="l-rail" data-testid="launcher-rail">
@@ -197,9 +191,9 @@ export default function LauncherHome() {
                             key={t.id}
                             tile={t}
                             onActivate={handleActivate}
-                            width={296}
-                            height={184}
-                            riseDelay={80 + i * 60}
+                            width={320}
+                            height={200}
+                            riseDelay={60 + i * 50}
                         />
                     ))}
                 </div>
