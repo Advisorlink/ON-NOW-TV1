@@ -253,6 +253,28 @@ async def delete_tile(tile_id: str) -> dict:
     return {"deleted": tile_id}
 
 
+@router.post("/tiles/reorder")
+async def reorder_tiles(payload: dict) -> dict:
+    """
+    Bulk reorder.  Expects `{"ids": ["onnow-v2", "music", ...]}` and
+    rewrites every matching tile's `order` field to its 1-based
+    index in that list — exactly what the drag-drop UI emits.
+    """
+    ids = payload.get("ids") or []
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        raise HTTPException(400, "ids must be a list of strings")
+    now = datetime.now(timezone.utc).isoformat()
+    updated = 0
+    for idx, tile_id in enumerate(ids, start=1):
+        res = await _tiles.update_one(
+            {"id": tile_id},
+            {"$set": {"order": idx, "updated_at": now}},
+        )
+        if res.matched_count:
+            updated += 1
+    return {"updated": updated, "total": len(ids)}
+
+
 @router.post("/tiles/reset")
 async def reset_tiles() -> dict:
     """Wipe the collection and re-seed with the shipped defaults."""

@@ -1,4 +1,13 @@
-## 2026-02-12 — OnNow Launcher v0.7 (FUN + accent underline + backend + admin portal)
+## 2026-02-12 — Admin portal: drag-and-drop reorder
+
+- New backend endpoint `POST /api/launcher/tiles/reorder` accepting `{"ids":[…]}` — rewrites every tile's `order` to its 1-based position in the array. Verified via curl.
+- Frontend: each row in the tile list now has a `GripVertical` handle, is `draggable`, and emits HTML5 drag/drop events. Local optimistic reorder + background POST keeps the UI instant.
+- Each row now shows its current position (`#1`, `#2`, …) next to the id so the user can see where it'll land.
+- Helper text under the list updated to "Drag the ⠿ handle to reorder tiles".
+
+---
+
+
 
 User wanted v0.4 FUN visuals back AND the v0.6 colourful text lines (accent underline + keyword highlights). PLUS an admin portal to edit every tile's text, cover image and APK.
 

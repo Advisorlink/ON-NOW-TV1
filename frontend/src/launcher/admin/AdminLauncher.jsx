@@ -8,6 +8,7 @@ import {
     Image as ImageIcon,
     Package,
     ExternalLink,
+    GripVertical,
 } from 'lucide-react';
 import './admin.css';
 
@@ -107,6 +108,35 @@ export default function AdminLauncher() {
         setActiveId(id);
     }, [tiles.length, fetchTiles]);
 
+    /**
+     * Drag-and-drop reorder.  We swap LOCALLY first (so the UI is
+     * instant) and POST the new id-order to the backend in the
+     * background — same UX pattern as Apple TV / Google TV's tile
+     * managers.
+     */
+    const reorder = useCallback(async (fromIdx, toIdx) => {
+        if (fromIdx === toIdx) return;
+        const next = [...tiles];
+        const [moved] = next.splice(fromIdx, 1);
+        next.splice(toIdx, 0, moved);
+        // Re-stamp local `order` so the list stays consistent if
+        // the user drags multiple times before the network round-trip.
+        const stamped = next.map((t, i) => ({ ...t, order: i + 1 }));
+        setTiles(stamped);
+        try {
+            await fetch(`${API_BASE}/tiles/reorder`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids: stamped.map((t) => t.id) }),
+            });
+            setSavedAt(Date.now());
+        } catch (e) {
+            // eslint-disable-next-line no-console
+            console.warn('[admin] reorder failed', e);
+            await fetchTiles();
+        }
+    }, [tiles, fetchTiles]);
+
     return (
         <div className="ladmin" data-testid="admin-launcher">
             <Header
@@ -139,20 +169,22 @@ export default function AdminLauncher() {
                                 <Plus size={14} /> Add tile
                             </button>
                         </div>
-                        {tiles.map((t) => (
+                        {tiles.map((t, i) => (
                             <TileRow
                                 key={t.id}
                                 tile={t}
+                                index={i}
                                 active={t.id === active?.id}
                                 onClick={() => setActiveId(t.id)}
+                                onReorder={reorder}
                             />
                         ))}
                         <p
                             className="ladmin-sub"
                             style={{ marginTop: 14 }}
                         >
-                            Tiles render left-to-right on the launcher in
-                            ascending <code>order</code> value.
+                            Drag the <GripVertical size={11} style={{ display: 'inline', verticalAlign: -1 }} /> handle to reorder tiles —
+                            position #1 is leftmost on the launcher.
                         </p>
                     </div>
 
@@ -218,15 +250,54 @@ function Header({ onReset, storage, savedAt }) {
 }
 
 /* ───────── tile row ───────── */
-function TileRow({ tile, active, onClick }) {
+function TileRow({ tile, index, active, onClick, onReorder }) {
     const bg = resolveUrl(tile.bg);
+    const [dragging, setDragging] = useState(false);
+    const [dropOver, setDropOver] = useState(false);
+
+    const handleDragStart = (e) => {
+        setDragging(true);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(index));
+        // Use the row itself as drag image so it follows the cursor.
+        try {
+            e.dataTransfer.setDragImage(e.currentTarget, 16, 22);
+        } catch (_err) {
+            /* Some browsers (Safari) ignore this; non-fatal. */
+        }
+    };
+
     return (
         <div
             data-testid={`admin-tile-row-${tile.id}`}
             data-active={active}
+            data-dragging={dragging}
+            data-drop-over={dropOver}
             className="ladmin-tile-row"
+            draggable
             onClick={onClick}
+            onDragStart={handleDragStart}
+            onDragEnd={() => setDragging(false)}
+            onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                setDropOver(true);
+            }}
+            onDragLeave={() => setDropOver(false)}
+            onDrop={(e) => {
+                e.preventDefault();
+                setDropOver(false);
+                const from = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                if (!Number.isNaN(from)) onReorder?.(from, index);
+            }}
         >
+            <span
+                className="ladmin-tile-handle"
+                title="Drag to reorder"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <GripVertical size={16} />
+            </span>
             <div
                 className="ladmin-tile-thumb"
                 style={{ backgroundImage: bg ? `url(${bg})` : 'none' }}
@@ -256,7 +327,7 @@ function TileRow({ tile, active, onClick }) {
                         fontFamily: 'JetBrains Mono, ui-monospace, monospace',
                     }}
                 >
-                    {tile.id}
+                    {tile.id} · #{tile.order ?? '—'}
                     {tile.latestVersion &&
                         tile.currentVersion &&
                         tile.latestVersion !== tile.currentVersion && (

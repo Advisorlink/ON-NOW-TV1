@@ -63,13 +63,31 @@
     background: #0E121C;
     margin-bottom: 10px;
     cursor: pointer;
-    transition: border-color 120ms ease-out, background 120ms ease-out;
+    transition: border-color 120ms ease-out, background 120ms ease-out,
+        opacity 140ms ease-out, transform 140ms ease-out;
 }
 .ladmin-tile-row:hover { border-color: rgba(255, 255, 255, 0.18); background: #131724; }
 .ladmin-tile-row[data-active='true'] {
     border-color: #5DC8FF;
     background: rgba(93, 200, 255, 0.07);
 }
+.ladmin-tile-row[data-dragging='true'] { opacity: 0.45; }
+.ladmin-tile-row[data-drop-over='true'] {
+    border-color: #5DC8FF;
+    box-shadow: 0 -2px 0 0 #5DC8FF inset;
+}
+.ladmin-tile-handle {
+    width: 18px;
+    flex-shrink: 0;
+    color: rgba(230, 234, 242, 0.32);
+    cursor: grab;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: -4px;
+}
+.ladmin-tile-handle:active { cursor: grabbing; }
+.ladmin-tile-row:hover .ladmin-tile-handle { color: rgba(230, 234, 242, 0.7); }
 .ladmin-tile-thumb {
     width: 80px;
     height: 50px;
