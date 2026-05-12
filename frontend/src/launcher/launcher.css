@@ -1,33 +1,40 @@
 /* ===========================================================
- * OnNow Launcher v2 — modern, Google-TV/Apple-TV inspired
+ * OnNow Launcher v0.4 — FUN edition
  *
- *   • No serif anywhere (clean Inter throughout)
- *   • Full-bleed hero on top, horizontal app rail on the bottom
- *   • Focus state = thin white outline + scale + soft halo
- *     (no warm "ember" magazine glow)
- *   • Subtle violet accent (#7C8CFF) for ambient highlights only,
- *     never for type — keeps the surface premium-cold, not editorial
+ *  Goals:
+ *    • Bricolage Grotesque for display — playful but premium
+ *    • Outfit for body — geometric, friendly, modern
+ *    • Animated tile gradients (subtle shimmer)
+ *    • Floating ambient gradient orbs in the background
+ *    • Brighter, more saturated brand halos on focus
+ *    • Vivid backdrops, never dull
  *
- *  Scoped to .launcher-shell so it never bleeds into ON NOW TV V2.
+ *  Scoped to .launcher-shell so the ON NOW V2 app is unaffected.
  * =========================================================== */
 
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
 .launcher-shell {
-    --l-bg-0: #05070D;
-    --l-bg-1: #0B0F1A;
-    --l-bg-2: #141B2C;
+    --l-bg-0: #04060E;
+    --l-bg-1: #0A0F1F;
+    --l-bg-2: #141B33;
     --l-fg-0: #FFFFFF;
     --l-fg-1: #D6DCE6;
     --l-fg-2: #8A93A4;
     --l-fg-3: #4D5566;
-    --l-accent: #B6C2FF;
-    --l-accent-deep: #7C8CFF;
-    --l-border: rgba(255, 255, 255, 0.07);
-    --l-border-strong: rgba(255, 255, 255, 0.18);
+    --l-accent: #C6B1FF;
+    --l-accent-deep: #8A5DFF;
+    --l-hot-pink: #FF3DE9;
+    --l-acid-green: #6BFFB8;
+    --l-electric-blue: #5DC8FF;
+    --l-sunset: #FF7A4D;
+    --l-border: rgba(255, 255, 255, 0.08);
+    --l-border-strong: rgba(255, 255, 255, 0.20);
 
     background: var(--l-bg-0);
     color: var(--l-fg-0);
-    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-    font-feature-settings: 'ss01' on, 'cv11' on;
+    font-family: 'Outfit', 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-feature-settings: 'ss01' on;
     min-height: 100dvh;
     width: 100vw;
     overflow: hidden;
@@ -35,17 +42,39 @@
     letter-spacing: -0.005em;
 }
 
-/* Subtle ambient glow that follows the page focus — drawn behind
-   everything.  Cheap one-time render, no animation. */
-.launcher-shell::before {
+/* ---- floating ambient orbs (decoration) ---- */
+.launcher-shell::before,
+.launcher-shell::after {
     content: '';
     position: absolute;
-    inset: 0;
     pointer-events: none;
-    background:
-        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(124, 140, 255, 0.10) 0%, transparent 60%),
-        radial-gradient(ellipse 80% 40% at 50% 100%, rgba(0, 0, 0, 0.55) 0%, transparent 60%);
     z-index: 0;
+    border-radius: 50%;
+    filter: blur(110px);
+    opacity: 0.55;
+    will-change: transform;
+}
+.launcher-shell::before {
+    width: 520px;
+    height: 520px;
+    top: -120px;
+    left: 20%;
+    background: radial-gradient(circle, var(--l-hot-pink) 0%, transparent 70%);
+    animation: l-orb 22s ease-in-out infinite alternate;
+}
+.launcher-shell::after {
+    width: 460px;
+    height: 460px;
+    bottom: 80px;
+    right: -100px;
+    background: radial-gradient(circle, var(--l-electric-blue) 0%, transparent 70%);
+    animation: l-orb 26s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes l-orb {
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(120px, 60px) scale(1.12); }
+    100% { transform: translate(-80px, 120px) scale(0.94); }
 }
 
 .launcher-shell > * {
@@ -54,28 +83,36 @@
 }
 
 /* ---- typography ---- */
-.l-title {
-    font-family: 'Inter', system-ui, sans-serif;
+.l-display {
+    font-family: 'Bricolage Grotesque', 'Outfit', system-ui, sans-serif;
     font-weight: 700;
-    letter-spacing: -0.035em;
+    font-variation-settings: 'opsz' 96, 'wdth' 100;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+}
+.l-title {
+    font-family: 'Bricolage Grotesque', 'Outfit', system-ui, sans-serif;
+    font-weight: 700;
+    font-variation-settings: 'opsz' 24;
+    letter-spacing: -0.025em;
     line-height: 1.02;
 }
 .l-subtitle {
-    font-family: 'Inter', system-ui, sans-serif;
-    font-weight: 500;
-    letter-spacing: -0.01em;
+    font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: -0.005em;
     line-height: 1.45;
 }
 .l-eyebrow {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: 'JetBrains Mono', 'Outfit', ui-monospace, monospace;
     font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.22em;
     text-transform: uppercase;
     color: var(--l-fg-2);
 }
 .l-meta {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: 'JetBrains Mono', 'Outfit', ui-monospace, monospace;
     font-size: 13px;
     font-weight: 500;
     letter-spacing: 0;
@@ -95,71 +132,41 @@
     display: block;
     background: var(--l-bg-1);
     border: none;
-    /* hero has NO border treatment; it's edge-to-edge cinematic */
 }
 
 .l-hero-art {
     position: absolute;
     inset: 0;
     background-size: cover;
-    background-position: center 28%;
-    transform: scale(1.02);
-    transition: transform 1200ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-position: center 30%;
+    transform: scale(1.04);
+    transition: transform 1400ms cubic-bezier(0.2, 0.7, 0.2, 1),
         filter 600ms ease-out;
-    filter: saturate(0.95) brightness(0.9);
+    filter: saturate(1.18) contrast(1.06);
 }
 .l-hero[data-focused='true'] .l-hero-art,
 .l-hero:focus-visible .l-hero-art {
-    transform: scale(1.04);
-    filter: saturate(1.05) brightness(1);
+    transform: scale(1.07);
+    filter: saturate(1.25) contrast(1.08);
 }
 
 .l-hero-scrim {
     position: absolute;
     inset: 0;
     background:
-        linear-gradient(180deg, rgba(5, 7, 13, 0.55) 0%, rgba(5, 7, 13, 0) 22%, rgba(5, 7, 13, 0) 38%, rgba(5, 7, 13, 0.55) 72%, var(--l-bg-0) 100%),
-        linear-gradient(90deg, rgba(5, 7, 13, 0.82) 0%, rgba(5, 7, 13, 0.10) 55%, rgba(5, 7, 13, 0) 100%);
-}
-
-/* ---- app rail card ---- */
-.l-card {
-    position: relative;
-    overflow: hidden;
-    border-radius: 14px;
-    background: var(--l-bg-1);
-    border: 1px solid var(--l-border);
-    transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1),
-        border-color 120ms linear,
-        box-shadow 220ms ease-out;
-    outline: none;
-    cursor: pointer;
-    width: 100%;
-    text-align: left;
-    display: block;
-    aspect-ratio: 16 / 10;
-}
-
-.l-card[data-focused='true'],
-.l-card:focus-visible {
-    transform: translateY(-6px) scale(1.06);
-    border-color: rgba(255, 255, 255, 0.8);
-    box-shadow:
-        0 22px 60px -18px rgba(0, 0, 0, 0.85),
-        0 0 0 2px rgba(255, 255, 255, 0.95) inset,
-        0 0 30px -6px rgba(182, 194, 255, 0.55);
-    z-index: 5;
+        linear-gradient(180deg, rgba(4, 6, 14, 0.55) 0%, rgba(4, 6, 14, 0) 18%, rgba(4, 6, 14, 0) 38%, rgba(4, 6, 14, 0.6) 72%, var(--l-bg-0) 100%),
+        linear-gradient(90deg, rgba(4, 6, 14, 0.85) 0%, rgba(4, 6, 14, 0.10) 55%, rgba(4, 6, 14, 0) 100%);
 }
 
 /* ---- brand block tile (rail) ---- */
 .l-card-brand {
     position: relative;
     overflow: hidden;
-    border-radius: 18px;
+    border-radius: 20px;
     border: 1px solid rgba(255, 255, 255, 0.10);
-    transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
-        border-color 120ms linear,
-        box-shadow 240ms ease-out;
+    transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        border-color 140ms linear,
+        box-shadow 280ms ease-out;
     outline: none;
     cursor: pointer;
     text-align: left;
@@ -167,54 +174,46 @@
     box-shadow:
         0 14px 30px -16px rgba(0, 0, 0, 0.75),
         0 1px 0 rgba(255, 255, 255, 0.05) inset;
-    --l-card-glow: #B6C2FF;
+    --l-card-glow: #C6B1FF;
+    background-size: 220% 220%;
+    animation: l-tile-shimmer 14s ease-in-out infinite alternate;
 }
+
+/* Combine entrance + shimmer when both classes are present.
+   The first animation-delay slot staggers the entrance per tile;
+   the second is always 0 so the shimmer starts immediately. */
+.l-card-brand.l-rise {
+    animation:
+        l-rise 580ms cubic-bezier(0.2, 0.7, 0.2, 1) both,
+        l-tile-shimmer 14s ease-in-out infinite alternate;
+}
+
+@keyframes l-tile-shimmer {
+    0%   { background-position: 0% 0%; }
+    100% { background-position: 100% 100%; }
+}
+
 .l-card-brand[data-focused='true'],
 .l-card-brand:focus-visible {
-    transform: translateY(-10px) scale(1.05);
-    border-color: rgba(255, 255, 255, 0.85);
+    transform: translateY(-12px) scale(1.06);
+    border-color: rgba(255, 255, 255, 0.95);
     box-shadow:
-        0 32px 60px -20px rgba(0, 0, 0, 0.85),
+        0 36px 70px -22px rgba(0, 0, 0, 0.85),
         0 0 0 2px rgba(255, 255, 255, 0.95) inset,
-        0 0 38px -4px var(--l-card-glow),
-        0 0 90px -30px var(--l-card-glow);
+        0 0 48px -4px var(--l-card-glow),
+        0 0 110px -34px var(--l-card-glow);
     z-index: 5;
 }
 
-.l-card-art {
-    position: absolute;
-    inset: 0;
-    background-size: cover;
-    background-position: center;
-    transform: scale(1.02);
-    transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1),
-        filter 300ms ease-out;
-    filter: saturate(0.92) brightness(0.82);
-}
-.l-card[data-focused='true'] .l-card-art,
-.l-card:focus-visible .l-card-art {
-    transform: scale(1.08);
-    filter: saturate(1.05) brightness(1);
-}
-
-.l-card-scrim {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg,
-        rgba(5, 7, 13, 0) 35%,
-        rgba(5, 7, 13, 0.72) 78%,
-        rgba(5, 7, 13, 0.94) 100%);
-}
-
-/* Thin top inner-highlight — premium chrome */
-.l-card::after,
+/* Thin top inner-highlight — premium chrome on every card */
+.l-card-brand::after,
 .l-hero::after {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 18%);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 22%);
     mix-blend-mode: screen;
 }
 
@@ -223,38 +222,40 @@
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    padding: 13px 22px;
+    padding: 14px 24px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.97);
+    background: #fff;
     color: #05070D;
+    font-family: 'Outfit', sans-serif;
     font-weight: 600;
-    font-size: 14px;
-    letter-spacing: -0.01em;
+    font-size: 14.5px;
+    letter-spacing: -0.005em;
     transition: transform 160ms ease-out, background-color 140ms ease-out;
 }
-.l-hero[data-focused='true'] .l-cta {
-    background: #fff;
-    box-shadow: 0 8px 28px -10px rgba(255, 255, 255, 0.45);
-}
 
-/* ---- entrance stagger ---- */
+/* ---- entrance stagger + small kinetic touches ---- */
 @keyframes l-rise {
-    from { opacity: 0; transform: translateY(18px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; transform: translateY(22px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes l-fade {
     from { opacity: 0; }
     to   { opacity: 1; }
 }
-.l-rise { animation: l-rise 540ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes l-hero-text-rise {
+    from { opacity: 0; transform: translateY(20px); letter-spacing: -0.08em; }
+    to   { opacity: 1; transform: translateY(0); letter-spacing: -0.04em; }
+}
+.l-rise { animation: l-rise 580ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .l-fade { animation: l-fade 700ms ease-out both; }
+.l-hero-text { animation: l-hero-text-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
 @keyframes l-bg-fade {
-    from { opacity: 0; }
-    to   { opacity: 1; }
+    from { opacity: 0; transform: scale(1.08); }
+    to   { opacity: 1; transform: scale(1.04); }
 }
 
-/* ---- focus ring for non-card elements (modal buttons) ---- */
+/* ---- focus ring for non-card elements ---- */
 .l-focus-ring {
     transition: transform 160ms ease-out, border-color 100ms linear,
         background-color 140ms ease-out, color 140ms ease-out;
@@ -266,15 +267,15 @@
     border-color: rgba(255, 255, 255, 0.95) !important;
     box-shadow:
         0 0 0 2px rgba(255, 255, 255, 0.95) inset,
-        0 0 22px -6px rgba(182, 194, 255, 0.55);
+        0 0 24px -4px var(--l-accent);
 }
 
-/* ---- live pulse dot ---- */
+/* ---- pulse + shimmer ---- */
 @keyframes l-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.35; }
 }
-.l-pulse { animation: l-pulse 1800ms ease-in-out infinite; }
+.l-pulse { animation: l-pulse 1500ms ease-in-out infinite; }
 
 /* ---- notification toast ---- */
 @keyframes l-toast-in {
@@ -295,10 +296,10 @@
 /* ---- rail (horizontal scroller) ---- */
 .l-rail {
     display: flex;
-    gap: 18px;
+    gap: 22px;
     overflow-x: auto;
     overflow-y: visible;
-    padding: 18px 64px 24px;
+    padding: 24px 56px 28px;
     scroll-behavior: auto;
     scrollbar-width: none;
     -ms-overflow-style: none;

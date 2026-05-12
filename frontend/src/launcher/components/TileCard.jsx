@@ -30,11 +30,17 @@ export default function TileCard({
             style={{
                 width,
                 height,
-                animationDelay: `${riseDelay}ms`,
+                /* Stagger entrance; shimmer starts immediately. The
+                   combined animation declaration lives in launcher.css
+                   under `.l-card-brand.l-rise`. */
+                animationDelay: `${riseDelay}ms, 0ms`,
+                /* Multi-stop diagonal gradient — the `l-tile-shimmer`
+                   animation in launcher.css slides the 220% × 220%
+                   background, producing a slow "alive" sheen. */
                 background: `
-                    linear-gradient(135deg, ${g[0]} 0%, ${g[1]} 55%, ${g[2]} 100%)
+                    linear-gradient(135deg, ${g[0]} 0%, ${g[1]} 40%, ${g[2]} 70%, ${g[1]} 100%)
                 `,
-                ['--l-card-glow']: tile.brand || '#B6C2FF',
+                ['--l-card-glow']: tile.brand || '#C6B1FF',
             }}
         >
             {/* Inner top highlight — foil reflection */}

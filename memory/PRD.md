@@ -1,3 +1,21 @@
+## 2026-02-12 — OnNow Launcher v0.4 (FUN edition)
+
+User feedback: v0.3 was "boring / old school", wanted "vibrant, fun, cool" with better fonts and better backdrops.
+
+**Changes:**
+- **Typography swap**: Bricolage Grotesque (Google Fonts variable display, optical size 12–96) for all titles. Outfit for body. JetBrains Mono kept for the eyebrow / meta lines.
+- **Vibrant backdrops**: ON NOW V2 = vintage movie poster wall; Music = festival crowd; LIVE TV = stadium tunnel; YouTube = creator RGB setup; Speed Test = cyberpunk plexus.
+- **Animated tile gradients**: each brand tile has a 220% diagonal gradient with a 14 s alternating shimmer.
+- **Floating ambient orbs**: pseudo-element pink + blue blurred orbs drift behind the page.
+- **Brighter brand halo on focus**: 48 px inner glow + 110 px outer wash in the focused tile's brand colour.
+- **Kinetic hero title**: slides up + letter-spacing tightens on entrance.
+
+**Files rewritten:** `/app/frontend/src/launcher/launcher.css`, `/app/frontend/src/launcher/data/mockTiles.js`.
+**Files modified:** `/app/frontend/src/launcher/components/HeroTile.jsx`, `/app/frontend/src/launcher/components/TileCard.jsx`.
+
+---
+
+
 ## 2026-02-12 — OnNow Launcher v0.3 (reference-matched, elevated)
 
 User uploaded a NOWTV-style reference (`148346.jpg`) and asked to "make it like this but way nicer". Built v0.3 to match the reference *structure* and elevate the finish.

@@ -74,15 +74,18 @@ export default function HeroTile({ tile, onActivate, style }) {
                 </div>
 
                 <h1
-                    className="l-title l-hero-title"
+                    className="l-display l-hero-text"
                     style={{
-                        fontSize: 'clamp(56px, 5.4vw, 86px)',
+                        fontSize: 'clamp(64px, 6.2vw, 104px)',
                         maxWidth: '14ch',
-                        background: `linear-gradient(180deg, #ffffff 0%, #ffffff 55%, ${accent} 100%)`,
+                        background: `linear-gradient(180deg, #ffffff 0%, #ffffff 50%, ${accent} 100%)`,
                         WebkitBackgroundClip: 'text',
                         backgroundClip: 'text',
                         WebkitTextFillColor: 'transparent',
-                        filter: 'drop-shadow(0 6px 22px rgba(0,0,0,0.65))',
+                        filter:
+                            'drop-shadow(0 8px 28px rgba(0,0,0,0.7)) drop-shadow(0 0 32px ' +
+                            accent +
+                            '40)',
                     }}
                 >
                     {tile.title}
