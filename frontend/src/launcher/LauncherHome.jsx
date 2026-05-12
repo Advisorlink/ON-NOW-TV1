@@ -1,5 +1,8 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
+import useFullscreen from '@/hooks/useFullscreen';
+import Host from '@/lib/host';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import './launcher.css';
 import HeroTile from './components/HeroTile';
 import TileCard from './components/TileCard';
@@ -82,20 +85,59 @@ export default function LauncherHome() {
         setToasts((list) => list.filter((t) => t.id !== id));
     }, []);
 
+    // Fullscreen toggle for desktop preview — hidden when running
+    // inside the native Android wrapper (already fullscreen there).
+    const { isFs, toggle: toggleFs } = useFullscreen();
+    const showFs = !(Host.isAndroid || Host.isOnNowTV);
+
     return (
         <div className="launcher-shell" data-testid="launcher-home">
             <SideNav active="home" />
 
-            {/* ===== TOP CHROME — clock cluster (right) ===== */}
+            {/* ===== TOP CHROME — clock + fullscreen ===== */}
             <header
-                className="absolute top-0 right-0 flex items-end justify-end l-fade"
+                className="flex items-center l-fade"
                 style={{
-                    padding: '30px 56px 0',
+                    position: 'absolute',
+                    top: 0,
+                    right: 0,
+                    padding: '28px 36px 0',
+                    gap: 20,
                     zIndex: 6,
-                    pointerEvents: 'none',
                 }}
             >
                 <ClockStatusBar />
+                {showFs && (
+                    <button
+                        data-testid="launcher-fullscreen"
+                        onClick={toggleFs}
+                        aria-label={
+                            isFs ? 'Exit fullscreen' : 'Enter fullscreen'
+                        }
+                        className="l-focus-ring"
+                        style={{
+                            width: 44,
+                            height: 44,
+                            borderRadius: 12,
+                            background: 'rgba(11,15,26,0.65)',
+                            border: '1px solid rgba(255,255,255,0.14)',
+                            color: 'var(--l-fg-1)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backdropFilter: 'blur(8px)',
+                            WebkitBackdropFilter: 'blur(8px)',
+                            cursor: 'pointer',
+                            marginTop: 6,
+                        }}
+                    >
+                        {isFs ? (
+                            <Minimize2 size={18} strokeWidth={1.7} />
+                        ) : (
+                            <Maximize2 size={18} strokeWidth={1.7} />
+                        )}
+                    </button>
+                )}
             </header>
 
             {/* ===== HERO (full-bleed) ===== */}
