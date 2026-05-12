@@ -38,6 +38,29 @@ export default function LauncherHome() {
     const [featuredId, setFeaturedId] = useState(fallbackTiles[0].id);
     const [updateTile, setUpdateTile] = useState(null);
     const [toasts, setToasts] = useState(initialNotifications);
+    // 'solid'  — blue shelf (image #2 reference)
+    // 'glass'  — frosted shelf (image #1 reference)
+    const [shelfStyle, setShelfStyle] = useState('solid');
+    const [shelfColor, setShelfColor] = useState('#0E3380');
+
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await fetch(`${API_BASE}/settings`, { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (cancelled) return;
+                if (data?.shelfStyle) setShelfStyle(data.shelfStyle);
+                if (data?.shelfColor) setShelfColor(data.shelfColor);
+            } catch (_e) {
+                /* keep defaults */
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -137,21 +160,32 @@ export default function LauncherHome() {
                 </button>
             )}
 
-            {/* ===== DOCK ===== */}
-            <div className="l-dock" data-testid="launcher-dock">
-                <div className="l-dock-inner">
+            {/* ===== BOTTOM SHELF + DOCK ===== */}
+            <section
+                className={`l-shelf ${shelfStyle === 'glass' ? 'l-shelf-glass' : 'l-shelf-solid'}`}
+                data-testid="launcher-shelf"
+                style={
+                    shelfStyle === 'solid'
+                        ? {
+                              background: `linear-gradient(180deg, ${lighten(shelfColor, 0.18)} 0%, ${shelfColor} 60%, ${darken(shelfColor, 0.20)} 100%)`,
+                          }
+                        : undefined
+                }
+            >
+                <div className="l-dock-inner" data-testid="launcher-dock">
                     {tiles.map((t, i) => (
                         <TileCard
                             key={t.id}
                             tile={t}
                             onActivate={handleActivate}
                             onFocus={handleTileFocus}
-                            size={140}
+                            width={188}
+                            height={116}
                             riseDelay={120 + i * 70}
                         />
                     ))}
                 </div>
-            </div>
+            </section>
 
             {/* OVERLAYS */}
             {toasts.map((n) => (
@@ -175,4 +209,28 @@ export default function LauncherHome() {
             )}
         </div>
     );
+}
+
+/* ───────── colour helpers (small, local copy) ───────── */
+function parseHex(h) {
+    const x = String(h || '#0E3380').replace('#', '');
+    const full = x.length === 3 ? x.split('').map((c) => c + c).join('') : x;
+    return {
+        r: parseInt(full.slice(0, 2), 16) || 0,
+        g: parseInt(full.slice(2, 4), 16) || 0,
+        b: parseInt(full.slice(4, 6), 16) || 0,
+    };
+}
+function toHex(r, g, b) {
+    return `#${[r, g, b]
+        .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+        .join('')}`;
+}
+function lighten(hex, amount) {
+    const { r, g, b } = parseHex(hex);
+    return toHex(r + (255 - r) * amount, g + (255 - g) * amount, b + (255 - b) * amount);
+}
+function darken(hex, amount) {
+    const { r, g, b } = parseHex(hex);
+    return toHex(r * (1 - amount), g * (1 - amount), b * (1 - amount));
 }

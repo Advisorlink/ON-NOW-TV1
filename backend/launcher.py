@@ -33,6 +33,15 @@ DB_NAME = os.environ["DB_NAME"]
 _mongo = AsyncIOMotorClient(MONGO_URL)
 _db = _mongo[DB_NAME]
 _tiles = _db["launcher_tiles"]
+_settings = _db["launcher_settings"]
+
+DEFAULT_SETTINGS = {
+    "id": "global",
+    # 'solid'  — blue shelf
+    # 'glass'  — frosted shelf
+    "shelfStyle": "solid",
+    "shelfColor": "#0E3380",
+}
 
 UPLOAD_ROOT = Path(__file__).parent / "uploads" / "launcher"
 UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
@@ -391,6 +400,39 @@ async def upload_apk(
         "filename": filename,
         "bytes": size,
     }
+
+
+# --------------------------------------------------------------------------
+# Global launcher settings (shelf style, etc.)
+# --------------------------------------------------------------------------
+class SettingsPatch(BaseModel):
+    shelfStyle: Optional[str] = None  # 'solid' or 'glass'
+    shelfColor: Optional[str] = None
+
+
+@router.get("/settings")
+async def get_settings() -> dict:
+    doc = await _settings.find_one({"id": "global"}, {"_id": 0})
+    if not doc:
+        doc = dict(DEFAULT_SETTINGS)
+        await _settings.insert_one(dict(doc))
+    return doc
+
+
+@router.patch("/settings")
+async def patch_settings(p: SettingsPatch) -> dict:
+    updates = {k: v for k, v in p.model_dump(exclude_none=True).items()}
+    if not updates:
+        raise HTTPException(400, "no fields supplied")
+    if updates.get("shelfStyle") and updates["shelfStyle"] not in ("solid", "glass"):
+        raise HTTPException(400, "shelfStyle must be 'solid' or 'glass'")
+    updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+    await _settings.update_one(
+        {"id": "global"},
+        {"$set": updates, "$setOnInsert": {"id": "global"}},
+        upsert=True,
+    )
+    return await get_settings()
 
 
 # --------------------------------------------------------------------------

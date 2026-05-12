@@ -30,6 +30,7 @@ export default function AdminLauncher() {
     const [tiles, setTiles] = useState([]);
     const [activeId, setActiveId] = useState(null);
     const [storage, setStorage] = useState({ files: 0, human: '0 B' });
+    const [settings, setSettings] = useState({ shelfStyle: 'solid', shelfColor: '#0E3380' });
     const [loading, setLoading] = useState(true);
     const [savedAt, setSavedAt] = useState(0);
 
@@ -38,19 +39,37 @@ export default function AdminLauncher() {
     const fetchTiles = useCallback(async () => {
         setLoading(true);
         try {
-            const [tRes, sRes] = await Promise.all([
+            const [tRes, sRes, settRes] = await Promise.all([
                 fetch(`${API_BASE}/tiles`, { cache: 'no-store' }),
                 fetch(`${API_BASE}/storage`, { cache: 'no-store' }),
+                fetch(`${API_BASE}/settings`, { cache: 'no-store' }),
             ]);
             const tData = await tRes.json();
             const sData = await sRes.json();
+            const settData = await settRes.json();
             setTiles(tData.tiles || []);
             setStorage(sData);
+            setSettings(settData);
             if (!activeId && tData.tiles?.length) setActiveId(tData.tiles[0].id);
         } finally {
             setLoading(false);
         }
     }, [activeId]);
+
+    const patchSettings = useCallback(async (patch) => {
+        const res = await fetch(`${API_BASE}/settings`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(patch),
+        });
+        if (!res.ok) {
+            window.alert(`Save failed: ${await res.text()}`);
+            return;
+        }
+        const updated = await res.json();
+        setSettings(updated);
+        setSavedAt(Date.now());
+    }, []);
 
     useEffect(() => {
         fetchTiles();
@@ -153,7 +172,55 @@ export default function AdminLauncher() {
                 </div>
             ) : (
                 <div className="ladmin-grid">
-                    <div className="ladmin-card">
+                    <div>
+                        <div
+                            className="ladmin-card"
+                            style={{ marginBottom: 16 }}
+                            data-testid="admin-shelf-card"
+                        >
+                            <h2>Shelf appearance</h2>
+                            <div className="ladmin-sub">
+                                The bar your tiles sit on at the bottom of the launcher.
+                            </div>
+                            <div
+                                className="ladmin-field-inline"
+                                style={{ marginTop: 14 }}
+                            >
+                                <div className="ladmin-field" style={{ flex: 1 }}>
+                                    <label>Style</label>
+                                    <select
+                                        value={settings.shelfStyle || 'solid'}
+                                        onChange={(e) =>
+                                            patchSettings({ shelfStyle: e.target.value })
+                                        }
+                                        data-testid="admin-shelf-style"
+                                    >
+                                        <option value="solid">Solid colour bar</option>
+                                        <option value="glass">Frosted glass bar</option>
+                                    </select>
+                                </div>
+                                <div className="ladmin-field" style={{ flex: 1 }}>
+                                    <label>Colour (solid only)</label>
+                                    <input
+                                        type="text"
+                                        value={settings.shelfColor || '#0E3380'}
+                                        onChange={(e) =>
+                                            setSettings((s) => ({
+                                                ...s,
+                                                shelfColor: e.target.value,
+                                            }))
+                                        }
+                                        onBlur={(e) =>
+                                            patchSettings({ shelfColor: e.target.value })
+                                        }
+                                        placeholder="#0E3380"
+                                        data-testid="admin-shelf-color"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="ladmin-card">
                         <div
                             style={{
                                 display: 'flex',
@@ -188,6 +255,7 @@ export default function AdminLauncher() {
                             Drag the <GripVertical size={11} style={{ display: 'inline', verticalAlign: -1 }} /> handle to reorder tiles —
                             position #1 is leftmost on the launcher.
                         </p>
+                        </div>
                     </div>
 
                     {active && (

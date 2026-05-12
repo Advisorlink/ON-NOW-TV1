@@ -98,60 +98,85 @@
     pointer-events: none;
 }
 
-/* ---- bottom dock ---- */
-.l-dock {
+/* ---- bottom dock shelf ---- */
+.l-shelf {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 56px;
-    z-index: 8;
-    display: flex;
-    justify-content: center;
+    bottom: 0;
+    z-index: 7;
+    height: 180px;
     pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
+/* Solid coloured shelf (image #2 reference) */
+.l-shelf-solid {
+    background: linear-gradient(180deg, #1647A1 0%, #0E3380 60%, #0A2666 100%);
+    box-shadow:
+        0 -12px 28px -8px rgba(0, 0, 0, 0.55),
+        0 1px 0 rgba(255, 255, 255, 0.08) inset;
+}
+/* Glass shelf (image #1 reference — frosted bar that reflects content) */
+.l-shelf-glass {
+    background: linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.10) 50%, rgba(255,255,255,0.18) 100%);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    box-shadow:
+        0 -10px 30px -10px rgba(0, 0, 0, 0.45),
+        0 1px 0 rgba(255, 255, 255, 0.22) inset,
+        0 -1px 0 rgba(255, 255, 255, 0.10) inset;
+    border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
 .l-dock-inner {
     display: flex;
-    gap: 24px;
+    gap: 18px;
     padding: 0 32px;
     pointer-events: auto;
     overflow-x: auto;
     scrollbar-width: none;
     -ms-overflow-style: none;
     max-width: 100%;
+    align-items: center;
 }
 .l-dock-inner::-webkit-scrollbar { display: none; }
 
-/* ---- app icon (square) ---- */
+/* ---- pill rectangle tile (wider-than-tall) ---- */
 .l-icon {
     position: relative;
     overflow: hidden;
-    border-radius: 22px;
+    border-radius: 16px;
     flex: 0 0 auto;
-    width: 140px;
-    height: 140px;
+    width: 188px;
+    height: 116px;
     outline: none;
     cursor: pointer;
     border: 0;
     padding: 0;
     transition:
         transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
-        box-shadow 260ms ease-out,
-        filter 200ms ease-out;
+        box-shadow 260ms ease-out;
+    /* Soft drop-shadow that "lifts" the tile off the shelf bar.
+       Matches the reference — diffused, slightly more pronounced
+       on the bottom + sides. */
     box-shadow:
-        0 12px 24px -10px rgba(0, 0, 0, 0.55),
-        0 1px 0 rgba(255, 255, 255, 0.08) inset;
+        0 14px 22px -8px rgba(0, 0, 0, 0.55),
+        0 4px 10px -2px rgba(0, 0, 0, 0.4),
+        0 1px 0 rgba(255, 255, 255, 0.10) inset;
 }
 .l-icon[data-focused='true'],
 .l-icon:focus-visible {
-    transform: translateY(-12px) scale(1.18);
+    transform: translateY(-10px) scale(1.10);
     box-shadow:
-        0 30px 60px -16px rgba(0, 0, 0, 0.7),
-        0 0 0 4px rgba(255, 255, 255, 0.96) inset,
+        0 28px 44px -12px rgba(0, 0, 0, 0.7),
+        0 0 0 3px rgba(255, 255, 255, 0.95) inset,
         0 0 0 1px rgba(0, 0, 0, 0.4);
     z-index: 9;
 }
 
-/* Top inner highlight for premium icon finish */
+/* Top inner highlight for premium tile finish */
 .l-icon::after {
     content: '';
     position: absolute;

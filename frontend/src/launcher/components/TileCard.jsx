@@ -17,15 +17,12 @@ export default function TileCard({
     tile,
     onActivate,
     onFocus,
-    size = 140,
+    width = 188,
+    height = 116,
     riseDelay = 0,
 }) {
     if (!tile) return null;
 
-    // Apple-TV icons use a single flat brand colour (or a tight
-    // 2-stop gradient for added depth).  We let the admin portal
-    // pick `tileFill` for a flat colour, OR fall back to a soft
-    // gradient derived from `brand`.
     const fill =
         tile.tileFill ||
         tile.brand ||
@@ -40,8 +37,8 @@ export default function TileCard({
             onFocus={() => onFocus?.(tile)}
             className="l-icon l-rise"
             style={{
-                width: size,
-                height: size,
+                width,
+                height,
                 animationDelay: `${riseDelay}ms`,
                 background: `radial-gradient(circle at 28% 22%, ${lighten(fill, 0.18)} 0%, ${fill} 55%, ${darken(fill, 0.20)} 100%)`,
             }}
