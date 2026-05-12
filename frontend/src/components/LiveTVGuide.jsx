@@ -1289,12 +1289,33 @@ const ChannelRow = React.memo(function ChannelRow({
                 }}
             >
                 {channel.stream_icon ? (
-                    <img
-                        src={channel.stream_icon}
-                        alt=""
-                        loading="lazy"
-                        onError={(e) => (e.currentTarget.style.display = 'none')}
-                        className="w-full h-full object-contain p-1"
+                    /*
+                     * Logo rendered as a CSS background, NOT an <img>.
+                     * On Android WebView every <img> is its own
+                     * compositor layer, and 50 of them in the visible
+                     * channel list meant ~50 paint hits on every D-pad
+                     * press — the main source of scroll lag.  Using a
+                     * background-image:
+                     *   • keeps the row to a single layer,
+                     *   • lets us pick a cheap image-rendering hint
+                     *     (the logos are 30-40 px on screen — bilinear
+                     *      filtering buys us almost no visual quality
+                     *      and a LOT of CPU on the HK1),
+                     *   • is auto-cached by the WebView like an <img>.
+                     */
+                    <span
+                        aria-hidden="true"
+                        style={{
+                            width: '100%',
+                            height: '100%',
+                            backgroundImage: `url(${channel.stream_icon})`,
+                            backgroundSize: 'contain',
+                            backgroundRepeat: 'no-repeat',
+                            backgroundPosition: 'center',
+                            imageRendering: 'optimizeSpeed',
+                            padding: 4,
+                            boxSizing: 'border-box',
+                        }}
                     />
                 ) : (
                     <TvIcon
