@@ -92,21 +92,29 @@ export default function LiveTVBootstrap({ onDone }) {
                     }
                 }
 
-                // Pre-warm full EPG for the top 100 channels in the
-                // catalogue (Xtream returns them roughly in channel-
-                // number order, so this is the most-likely-watched
-                // slice).  Stored in localStorage by getFullEpg so
-                // the side panel pops INSTANTLY for those channels.
+                // Pre-warm full EPG for the top 100 channels — but
+                // cap the total bytes written so we never starve
+                // future reminders / favourites of localStorage
+                // quota (typically 5 MB on Android WebView).
                 setStage('epg');
                 const epgQueue = all.slice(0, 100);
+                const EPG_BYTE_BUDGET = 2_000_000; // ~2 MB max
+                let epgBytes = 0;
                 let epgDone = 0;
                 while (epgQueue.length) {
                     if (cancel) return;
+                    if (epgBytes >= EPG_BYTE_BUDGET) break;
                     const batch = epgQueue.splice(0, 5);
                     await Promise.all(
                         batch.map(async (ch) => {
                             try {
-                                await getFullEpg(creds, ch.stream_id);
+                                const list = await getFullEpg(
+                                    creds,
+                                    ch.stream_id
+                                );
+                                // Rough size accounting so we stop
+                                // early once we've used our budget.
+                                epgBytes += JSON.stringify(list).length;
                             } catch {
                                 /* ignore — individual failures are fine */
                             }
@@ -114,7 +122,6 @@ export default function LiveTVBootstrap({ onDone }) {
                     );
                     epgDone += batch.length;
                     setStats((s) => ({ ...s, epg: epgDone }));
-                    // Small yield between batches.
                     await new Promise((r) => setTimeout(r, 30));
                 }
 

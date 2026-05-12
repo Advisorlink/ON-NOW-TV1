@@ -117,13 +117,58 @@ export function toggleReminder(channel, program) {
     }
     // Clean out any reminders for past programs.
     const fresh = list.filter((r) => r.end > Date.now() - 60_000);
-    localStorage.setItem(KEY_REMINDERS, JSON.stringify(fresh));
+    _safeWriteReminders(fresh);
     return fresh;
+}
+
+// Write reminders with quota-exceeded recovery.  EPG entries can
+// dominate localStorage (100 channels × tens of KB) — if the box's
+// WebView is at its 5 MB limit even a 200-byte reminder write will
+// throw.  We retry after evicting EPG (which can be re-fetched).
+function _safeWriteReminders(list) {
+    const payload = JSON.stringify(list);
+    try {
+        localStorage.setItem(KEY_REMINDERS, payload);
+        return;
+    } catch (e) {
+        // Free up space by dumping cached EPG and try again.
+        try {
+            for (const k of Object.keys(localStorage)) {
+                if (k.startsWith('onnowtv-livetv-epg-')) {
+                    localStorage.removeItem(k);
+                }
+            }
+        } catch {
+            /* ignore */
+        }
+        try {
+            localStorage.setItem(KEY_REMINDERS, payload);
+            return;
+        } catch {
+            /* fall through */
+        }
+        // Last resort: drop the cached all-channels + per-category
+        // streams (re-fetched in a few seconds on next nav) and
+        // retry one final time.
+        try {
+            for (const k of Object.keys(localStorage)) {
+                if (k.startsWith('onnowtv-livetv-streams-')) {
+                    localStorage.removeItem(k);
+                }
+            }
+            localStorage.setItem(KEY_REMINDERS, payload);
+        } catch {
+            // Storage truly full — keep reminders in memory only
+            // (state is the source of truth for the current session).
+            // eslint-disable-next-line no-console
+            console.warn('[livetv] reminders write failed (quota full)');
+        }
+    }
 }
 
 export function pruneReminders() {
     const list = getReminders().filter((r) => r.end > Date.now() - 60_000);
-    localStorage.setItem(KEY_REMINDERS, JSON.stringify(list));
+    _safeWriteReminders(list);
     return list;
 }
 
