@@ -1,3 +1,38 @@
+## 2026-02-12 — OnNow Launcher v0.8 (Apple-TV dock)
+
+User uploaded `148359.jpg` + `148364.jpg` (Apple-TV dock reference). Full pivot.
+
+**Layout:** full-bleed featured artwork behind everything, large stacked title-art top-left, glass clock pill top-right, **horizontal row of square rounded app icons** floating at the bottom — NO sidebar, NO rail container, NO synopsis/CTA on the hero.
+
+**Tile changes:**
+- Square (140 × 140 px), 22 px rounded corners.
+- Solid brand fill via `tileFill` (admin-editable) with a soft radial highlight for foil-like depth.
+- Centred wordmark / glyph from `TileLogo`.
+- Focus state: translateY(-12 px), scale 1.18, white 4 px inner frame.
+- Gold metallic-radial **VIP coin** sits as a corner badge.
+- Red pulse dot when an APK update is pending.
+
+**Hero:** dedicated `HeroBackdrop` component, swaps the full-bleed image when the focused tile changes; renders a stacked-word title block top-left (e.g. `ON / NOW / TV / V2`).
+
+**New backend field:** `tileFill` — added to `TilePatch`, seeded across the 5 default tiles, exposed in the admin editor next to "Brand accent" and "CTA accent".
+
+**Files rewritten:**
+- `/app/frontend/src/launcher/launcher.css`
+- `/app/frontend/src/launcher/LauncherHome.jsx`
+- `/app/frontend/src/launcher/components/TileCard.jsx` (now an icon)
+- `/app/frontend/src/launcher/components/HeroTile.jsx` (now `HeroBackdrop`)
+- `/app/frontend/src/launcher/components/ClockStatusBar.jsx` (glass pill, time-only)
+- `/app/frontend/src/launcher/data/mockTiles.js`
+
+**Files modified:**
+- `/app/backend/launcher.py` (added `tileFill` to model + defaults)
+- `/app/frontend/src/launcher/admin/AdminLauncher.jsx` (icon-fill input)
+
+Admin portal at `/admin/launcher` still works — cover image upload now updates the FEATURED backdrop behind the dock for that tile.
+
+---
+
+
 ## 2026-02-12 — Admin portal: drag-and-drop reorder
 
 - New backend endpoint `POST /api/launcher/tiles/reorder` accepting `{"ids":[…]}` — rewrites every tile's `order` to its 1-based position in the array. Verified via curl.

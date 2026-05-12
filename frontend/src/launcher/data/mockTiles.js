@@ -1,13 +1,9 @@
 /**
- * Tile catalogue — backend-driven in production.
+ * Tile catalogue — Apple-TV dock app palette.
  *
- * The launcher fetches `/api/launcher/tiles` on mount.  This file
- * only supplies the SHAPE of a tile and a tiny fallback so the
- * dev preview still renders if the backend is unreachable.
- *
- * Editable fields (managed from /admin/launcher):
- *   title, eyebrow, synopsis, cta, ctaAccent, brand, bg, vip,
- *   logoKind, targetPackage, currentVersion, latestVersion, order
+ *   tileFill    flat brand colour for the square icon face
+ *   bg          full-bleed featured artwork shown behind the dock
+ *               when this tile is focused (admin-uploaded in prod)
  */
 export const fallbackTiles = [
     {
@@ -18,6 +14,7 @@ export const fallbackTiles = [
             'Movies, TV shows and 14,000+ live channels — your full catalogue, your full guide, every device.',
         logoKind: 'onnow',
         brand: '#5DC8FF',
+        tileFill: '#0B1B2E',
         bg: 'https://images.unsplash.com/photo-1626814026160-2237a95fc5a0?auto=format&fit=crop&w=1920&q=85',
         vip: true,
         targetPackage: 'tv.vesper.app',
@@ -32,12 +29,13 @@ export const fallbackTiles = [
         synopsis:
             'YouTube Music unlocked for you. No ads, no limits, just pure music — karaoke included.',
         logoKind: 'music',
-        brand: '#FF3DE9',
+        brand: '#FF2D55',
+        tileFill: '#FF2D55',
         bg: 'https://images.unsplash.com/photo-1493676304819-0d7a8d026dcf?auto=format&fit=crop&w=1920&q=85',
         vip: false,
         targetPackage: 'com.google.android.apps.youtube.music',
         cta: 'Start listening',
-        ctaAccent: '#FF3DE9',
+        ctaAccent: '#FF2D55',
         order: 2,
     },
     {
@@ -47,7 +45,8 @@ export const fallbackTiles = [
         synopsis:
             '14,000+ live channels with instant zapping and hardened DNS. Sports, news and entertainment, around the clock.',
         logoKind: 'live',
-        brand: '#A06BFF',
+        brand: '#7C4DFF',
+        tileFill: '#5B2DDB',
         bg: 'https://images.unsplash.com/photo-1577223625816-7546f13df25d?auto=format&fit=crop&w=1920&q=85',
         vip: true,
         targetPackage: 'tv.vesper.app',
@@ -62,7 +61,8 @@ export const fallbackTiles = [
         synopsis:
             'Music, vlogs and the world’s biggest video library — sign in to bring your subs across.',
         logoKind: 'youtube',
-        brand: '#FF1A4D',
+        brand: '#FF0033',
+        tileFill: '#FF0033',
         bg: 'https://images.unsplash.com/photo-1598550476439-6847785fcea6?auto=format&fit=crop&w=1920&q=85',
         vip: false,
         targetPackage: 'com.google.android.youtube.tv',
@@ -77,7 +77,8 @@ export const fallbackTiles = [
         synopsis:
             'Down/up speed, latency and jitter — check your connection before a big stream.',
         logoKind: 'speedtest',
-        brand: '#6BFFB8',
+        brand: '#00D9CC',
+        tileFill: '#00B5AD',
         bg: 'https://images.unsplash.com/photo-1639152201720-5e536d254d81?auto=format&fit=crop&w=1920&q=85',
         vip: false,
         targetPackage: '__internal_speedtest__',

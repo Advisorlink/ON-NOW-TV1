@@ -1,180 +1,158 @@
 /* ===========================================================
- * OnNow Launcher — vibrant tiles + accent underline + keyword
- * highlights (v0.4 FUN base + v0.6 polish).
+ * OnNow Launcher — Apple-TV dock edition.
  *
- *  Layout:  sidebar  ·  cinematic full-bleed hero on top
- *                    ·  landscape rectangle rail on bottom
- *  Type:    Bricolage Grotesque (display) + Outfit (body)
- *  Motion:  ambient drifting orbs, slow tile shimmer, brand glow
- *           on focus, kinetic hero entrance
+ *   • Full-bleed cinematic artwork
+ *   • Single-line title art in the top-left
+ *   • Glass clock pill top-right
+ *   • Bottom dock = square rounded app icons, brand-coloured,
+ *     centred glyph, no labels, sitting directly on the artwork
+ *   • Focus state on an icon: scale 1.18 + lift, white inner
+ *     frame, soft drop-shadow.  Apple's exact pattern.
  * =========================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Inter+Tight:wght@600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap');
 
 .launcher-shell {
-    --l-bg-0: #04060E;
-    --l-bg-1: #0A0F1F;
-    --l-bg-2: #141B33;
+    --l-bg-0: #000000;
     --l-fg-0: #FFFFFF;
-    --l-fg-1: #D6DCE6;
-    --l-fg-2: #8A93A4;
-    --l-fg-3: #4D5566;
-    --l-accent: #C6B1FF;
-    --l-accent-deep: #8A5DFF;
-    --l-hot-pink: #FF3DE9;
-    --l-acid-green: #6BFFB8;
-    --l-electric-blue: #5DC8FF;
-    --l-border: rgba(255, 255, 255, 0.08);
+    --l-fg-1: rgba(255, 255, 255, 0.86);
+    --l-fg-2: rgba(255, 255, 255, 0.58);
+    --l-fg-3: rgba(255, 255, 255, 0.38);
 
     background: var(--l-bg-0);
     color: var(--l-fg-0);
-    font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif;
-    font-feature-settings: 'ss01' on;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display',
+        'Inter', system-ui, sans-serif;
     min-height: 100dvh;
     width: 100vw;
     overflow: hidden;
     position: relative;
-    letter-spacing: -0.005em;
-}
-
-/* ---- floating ambient orbs (decoration) ---- */
-.launcher-shell::before,
-.launcher-shell::after {
-    content: '';
-    position: absolute;
-    pointer-events: none;
-    z-index: 0;
-    border-radius: 50%;
-    filter: blur(110px);
-    opacity: 0.55;
-    will-change: transform;
-}
-.launcher-shell::before {
-    width: 520px; height: 520px;
-    top: -120px; left: 20%;
-    background: radial-gradient(circle, var(--l-hot-pink) 0%, transparent 70%);
-    animation: l-orb 22s ease-in-out infinite alternate;
-}
-.launcher-shell::after {
-    width: 460px; height: 460px;
-    bottom: 80px; right: -100px;
-    background: radial-gradient(circle, var(--l-electric-blue) 0%, transparent 70%);
-    animation: l-orb 26s ease-in-out infinite alternate-reverse;
-}
-@keyframes l-orb {
-    0%   { transform: translate(0, 0) scale(1); }
-    50%  { transform: translate(120px, 60px) scale(1.12); }
-    100% { transform: translate(-80px, 120px) scale(0.94); }
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 .launcher-shell > * { position: relative; z-index: 1; }
 
-/* ---- typography ---- */
-.l-display {
-    font-family: 'Bricolage Grotesque', 'Outfit', system-ui, sans-serif;
-    font-weight: 700;
-    font-variation-settings: 'opsz' 96, 'wdth' 100;
+/* ---- type ---- */
+.l-title-art {
+    font-family: 'Inter Tight', -apple-system, sans-serif;
+    font-weight: 900;
     letter-spacing: -0.04em;
-    line-height: 0.95;
-}
-.l-title {
-    font-family: 'Bricolage Grotesque', 'Outfit', system-ui, sans-serif;
-    font-weight: 700;
-    font-variation-settings: 'opsz' 24;
-    letter-spacing: -0.025em;
-    line-height: 1.02;
-}
-.l-subtitle {
-    font-family: 'Outfit', 'Inter', system-ui, sans-serif;
-    font-weight: 400;
-    letter-spacing: -0.005em;
-    line-height: 1.45;
-}
-.l-eyebrow {
-    font-family: 'JetBrains Mono', 'Outfit', ui-monospace, monospace;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.22em;
+    line-height: 0.92;
     text-transform: uppercase;
-    color: var(--l-fg-2);
 }
 .l-meta {
-    font-family: 'JetBrains Mono', 'Outfit', ui-monospace, monospace;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--l-fg-1);
+    font-family: -apple-system, 'SF Pro Display', 'Inter', system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: 0.01em;
     font-variant-numeric: tabular-nums;
 }
 
-/* ---- hero ---- */
+/* ---- full-bleed hero backdrop ---- */
 .l-hero {
-    position: relative; width: 100%; overflow: hidden;
-    outline: none; cursor: pointer; text-align: left;
-    display: block; background: var(--l-bg-1); border: none;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background: var(--l-bg-0);
 }
 .l-hero-art {
     position: absolute; inset: 0;
-    background-size: cover; background-position: center 30%;
-    transform: scale(1.04);
-    transition: transform 1400ms cubic-bezier(0.2, 0.7, 0.2, 1),
-        filter 600ms ease-out;
-    filter: saturate(1.18) contrast(1.06);
-}
-.l-hero[data-focused='true'] .l-hero-art,
-.l-hero:focus-visible .l-hero-art {
-    transform: scale(1.07);
-    filter: saturate(1.25) contrast(1.08);
+    background-size: cover;
+    background-position: center;
+    transform: scale(1.02);
+    transition: transform 1600ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        opacity 700ms ease-out;
 }
 .l-hero-scrim {
     position: absolute; inset: 0;
     background:
-        linear-gradient(180deg, rgba(4,6,14,0.55) 0%, rgba(4,6,14,0) 18%, rgba(4,6,14,0) 38%, rgba(4,6,14,0.6) 72%, var(--l-bg-0) 100%),
-        linear-gradient(90deg, rgba(4,6,14,0.85) 0%, rgba(4,6,14,0.10) 55%, rgba(4,6,14,0) 100%);
+        linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 56%, rgba(0,0,0,0.55) 100%);
 }
 
-/* ---- brand block tile (rail) ---- */
-.l-card-brand {
+/* ---- glass clock pill ---- */
+.l-clock-pill {
+    position: absolute;
+    top: 36px;
+    right: 44px;
+    z-index: 10;
+    padding: 10px 16px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    color: #FFFFFF;
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    box-shadow: 0 4px 18px -6px rgba(0, 0, 0, 0.4);
+    font-size: 18px;
+    line-height: 1;
+}
+
+/* ---- title art top-left ---- */
+.l-title-block {
+    position: absolute;
+    top: 48px;
+    left: 64px;
+    z-index: 6;
+    max-width: 38%;
+    pointer-events: none;
+}
+
+/* ---- bottom dock ---- */
+.l-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 56px;
+    z-index: 8;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+.l-dock-inner {
+    display: flex;
+    gap: 24px;
+    padding: 0 32px;
+    pointer-events: auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    max-width: 100%;
+}
+.l-dock-inner::-webkit-scrollbar { display: none; }
+
+/* ---- app icon (square) ---- */
+.l-icon {
     position: relative;
     overflow: hidden;
-    border-radius: 20px;
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1),
-        border-color 140ms linear,
-        box-shadow 280ms ease-out;
+    border-radius: 22px;
+    flex: 0 0 auto;
+    width: 140px;
+    height: 140px;
     outline: none;
     cursor: pointer;
-    text-align: left;
-    display: block;
+    border: 0;
+    padding: 0;
+    transition:
+        transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        box-shadow 260ms ease-out,
+        filter 200ms ease-out;
     box-shadow:
-        0 14px 30px -16px rgba(0, 0, 0, 0.75),
-        0 1px 0 rgba(255, 255, 255, 0.05) inset;
-    --l-card-glow: #C6B1FF;
-    background-size: 220% 220%;
-    animation: l-tile-shimmer 14s ease-in-out infinite alternate;
+        0 12px 24px -10px rgba(0, 0, 0, 0.55),
+        0 1px 0 rgba(255, 255, 255, 0.08) inset;
 }
-@keyframes l-tile-shimmer {
-    0%   { background-position: 0% 0%; }
-    100% { background-position: 100% 100%; }
-}
-.l-card-brand.l-rise {
-    animation:
-        l-rise 580ms cubic-bezier(0.2, 0.7, 0.2, 1) both,
-        l-tile-shimmer 14s ease-in-out infinite alternate;
-}
-.l-card-brand[data-focused='true'],
-.l-card-brand:focus-visible {
-    transform: translateY(-12px) scale(1.06);
-    border-color: rgba(255, 255, 255, 0.95);
+.l-icon[data-focused='true'],
+.l-icon:focus-visible {
+    transform: translateY(-12px) scale(1.18);
     box-shadow:
-        0 36px 70px -22px rgba(0, 0, 0, 0.85),
-        0 0 0 2px rgba(255, 255, 255, 0.95) inset,
-        0 0 48px -4px var(--l-card-glow),
-        0 0 110px -34px var(--l-card-glow);
-    z-index: 5;
+        0 30px 60px -16px rgba(0, 0, 0, 0.7),
+        0 0 0 4px rgba(255, 255, 255, 0.96) inset,
+        0 0 0 1px rgba(0, 0, 0, 0.4);
+    z-index: 9;
 }
 
-/* Thin top inner-highlight */
-.l-card-brand::after,
-.l-hero::after {
+/* Top inner highlight for premium icon finish */
+.l-icon::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -184,53 +162,53 @@
     mix-blend-mode: screen;
 }
 
-/* ---- CTA pill ---- */
-.l-cta {
-    display: inline-flex; align-items: center; gap: 10px;
-    padding: 14px 24px; border-radius: 999px;
-    background: #fff; color: #05070D;
-    font-family: 'Outfit', sans-serif;
-    font-weight: 600; font-size: 14.5px;
-    letter-spacing: -0.005em;
-    transition: transform 160ms ease-out, background-color 140ms ease-out;
+/* ---- gold VIP coin overlay ---- */
+.l-vip {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 35% 30%, #FFE585 0%, #F5C047 50%, #B8801F 100%);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.45), 0 0 0 1.5px rgba(0,0,0,0.18) inset;
+    font-size: 9px;
+    font-weight: 800;
+    color: #1A0F00;
+    letter-spacing: 0.06em;
+    z-index: 2;
 }
 
-/* ---- entrance / kinetic ---- */
+/* ---- entrance ---- */
 @keyframes l-rise {
-    from { opacity: 0; transform: translateY(22px) scale(0.97); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
 }
 @keyframes l-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes l-hero-text-rise {
-    from { opacity: 0; transform: translateY(20px); letter-spacing: -0.08em; }
-    to   { opacity: 1; transform: translateY(0); letter-spacing: -0.04em; }
-}
-.l-rise { animation: l-rise 580ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.l-fade { animation: l-fade 700ms ease-out both; }
-.l-hero-text { animation: l-hero-text-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes l-bg-fade {
-    from { opacity: 0; transform: scale(1.08); }
-    to   { opacity: 1; transform: scale(1.04); }
+    from { opacity: 0; transform: scale(1.05); }
+    to   { opacity: 1; transform: scale(1.02); }
 }
+.l-rise { animation: l-rise 480ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.l-fade { animation: l-fade 700ms ease-out both; }
 
-/* ---- focus ring for buttons ---- */
+/* ---- focus ring for non-icon buttons ---- */
 .l-focus-ring {
-    transition: transform 160ms ease-out, border-color 100ms linear,
-        background-color 140ms ease-out, color 140ms ease-out;
+    transition: transform 160ms ease-out, background-color 140ms ease-out;
     outline: none;
 }
 .l-focus-ring[data-focused='true'],
 .l-focus-ring:focus-visible {
     transform: scale(1.06);
-    border-color: rgba(255, 255, 255, 0.95) !important;
-    box-shadow:
-        0 0 0 2px rgba(255, 255, 255, 0.95) inset,
-        0 0 24px -4px var(--l-accent);
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.95) inset;
 }
 
 /* ---- pulse + toast + modal ---- */
-@keyframes l-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
-.l-pulse { animation: l-pulse 1500ms ease-in-out infinite; }
+@keyframes l-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+.l-pulse { animation: l-pulse 1600ms ease-in-out infinite; }
 @keyframes l-toast-in {
     from { opacity: 0; transform: translateY(20px) translateX(8px); }
     to   { opacity: 1; transform: translateY(0) translateX(0); }
@@ -243,13 +221,3 @@
 }
 .l-modal-bg   { animation: l-modal-fade 200ms ease-out both; }
 .l-modal-card { animation: l-modal-scale 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-
-/* ---- rail ---- */
-.l-rail {
-    display: flex; gap: 22px;
-    overflow-x: auto; overflow-y: visible;
-    padding: 24px 56px 28px;
-    scrollbar-width: none; -ms-overflow-style: none;
-}
-.l-rail::-webkit-scrollbar { display: none; }
-.l-rail > * { flex: 0 0 auto; }

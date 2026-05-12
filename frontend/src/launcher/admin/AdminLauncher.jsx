@@ -509,6 +509,15 @@ function Editor({ tile, onPatch, onDelete, onAfterUpload }) {
                     />
                 </div>
                 <div className="ladmin-field">
+                    <label>Icon fill colour</label>
+                    <input
+                        type="text"
+                        value={draft.tileFill || draft.brand || '#5DC8FF'}
+                        onChange={(e) => setField('tileFill', e.target.value)}
+                        placeholder="hex (e.g. #FF2D55)"
+                    />
+                </div>
+                <div className="ladmin-field">
                     <label>CTA accent</label>
                     <input
                         type="text"

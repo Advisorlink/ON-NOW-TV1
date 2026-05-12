@@ -59,6 +59,7 @@ DEFAULT_TILES: List[dict] = [
         "synopsisHighlights": ["Movies", "TV shows", "14,000+", "live channels"],
         "logoKind": "onnow",
         "brand": "#5DC8FF",
+        "tileFill": "#0B1B2E",
         "bg": "https://images.unsplash.com/photo-1626814026160-2237a95fc5a0?auto=format&fit=crop&w=1920&q=85",
         "vip": True,
         "targetPackage": "tv.vesper.app",
@@ -79,6 +80,7 @@ DEFAULT_TILES: List[dict] = [
         "synopsisHighlights": ["unlocked", "No ads", "no limits", "karaoke"],
         "logoKind": "music",
         "brand": "#FF3DE9",
+        "tileFill": "#FF2D55",
         "bg": "https://images.unsplash.com/photo-1493676304819-0d7a8d026dcf?auto=format&fit=crop&w=1920&q=85",
         "vip": False,
         "targetPackage": "com.google.android.apps.youtube.music",
@@ -99,6 +101,7 @@ DEFAULT_TILES: List[dict] = [
         "synopsisHighlights": ["14,000+", "instant zapping", "hardened DNS"],
         "logoKind": "live",
         "brand": "#A06BFF",
+        "tileFill": "#5B2DDB",
         "bg": "https://images.unsplash.com/photo-1577223625816-7546f13df25d?auto=format&fit=crop&w=1920&q=85",
         "vip": True,
         "targetPackage": "tv.vesper.app",
@@ -120,6 +123,7 @@ DEFAULT_TILES: List[dict] = [
         "synopsisHighlights": ["Music", "vlogs", "biggest video library"],
         "logoKind": "youtube",
         "brand": "#FF1A4D",
+        "tileFill": "#FF0033",
         "bg": "https://images.unsplash.com/photo-1598550476439-6847785fcea6?auto=format&fit=crop&w=1920&q=85",
         "vip": False,
         "targetPackage": "com.google.android.youtube.tv",
@@ -140,6 +144,7 @@ DEFAULT_TILES: List[dict] = [
         "synopsisHighlights": ["Down/up speed", "latency", "jitter"],
         "logoKind": "speedtest",
         "brand": "#6BFFB8",
+        "tileFill": "#00B5AD",
         "bg": "https://images.unsplash.com/photo-1639152201720-5e536d254d81?auto=format&fit=crop&w=1920&q=85",
         "vip": False,
         "targetPackage": "__internal_speedtest__",
@@ -169,6 +174,7 @@ class TilePatch(BaseModel):
     synopsisHighlights: Optional[List[str]] = None
     logoKind: Optional[str] = None
     brand: Optional[str] = None
+    tileFill: Optional[str] = None
     bg: Optional[str] = None
     vip: Optional[bool] = None
     targetPackage: Optional[str] = None

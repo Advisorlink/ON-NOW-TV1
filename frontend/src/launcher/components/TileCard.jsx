@@ -2,23 +2,34 @@ import React from 'react';
 import TileLogo from './TileLogo';
 
 /**
- * Vibrant rail tile — diagonal brand gradient with an animated
- * slow shimmer and a centred wordmark.  Focus state amplifies
- * the brand-coloured halo.  Optional gold foil VIP ribbon.
+ * Apple-TV dock app icon.
  *
- * Supports BOTH shapes from the admin portal:
- *   • `gradient: [deep, mid, bright]`  — explicit 3-stop ramp
- *   • single `brand: '#hex'`           — auto-derives a ramp
+ *   • Square, 140 × 140, 22 px rounded corners
+ *   • Solid brand-coloured fill (no photo backdrop on the icon)
+ *   • Centred wordmark / glyph from <TileLogo>
+ *   • Focused: lift 12 px + scale 1.18 + thick white inner frame
+ *   • Optional gold VIP coin sat in the corner
+ *
+ * The `featured` photographic artwork lives ONLY in the hero
+ * behind the dock — icons themselves stay clean.
  */
 export default function TileCard({
     tile,
     onActivate,
-    width = 296,
-    height = 184,
+    onFocus,
+    size = 140,
     riseDelay = 0,
 }) {
     if (!tile) return null;
-    const ramp = resolveRamp(tile);
+
+    // Apple-TV icons use a single flat brand colour (or a tight
+    // 2-stop gradient for added depth).  We let the admin portal
+    // pick `tileFill` for a flat colour, OR fall back to a soft
+    // gradient derived from `brand`.
+    const fill =
+        tile.tileFill ||
+        tile.brand ||
+        '#5DC8FF';
 
     return (
         <button
@@ -26,41 +37,27 @@ export default function TileCard({
             data-focusable="true"
             tabIndex={0}
             onClick={() => onActivate?.(tile)}
-            className="l-card-brand l-rise"
+            onFocus={() => onFocus?.(tile)}
+            className="l-icon l-rise"
             style={{
-                width,
-                height,
-                animationDelay: `${riseDelay}ms, 0ms`,
-                background: `
-                    linear-gradient(135deg, ${ramp[0]} 0%, ${ramp[1]} 40%, ${ramp[2]} 70%, ${ramp[1]} 100%)
-                `,
-                ['--l-card-glow']: tile.brand || '#C6B1FF',
+                width: size,
+                height: size,
+                animationDelay: `${riseDelay}ms`,
+                background: `radial-gradient(circle at 28% 22%, ${lighten(fill, 0.18)} 0%, ${fill} 55%, ${darken(fill, 0.20)} 100%)`,
             }}
         >
             <span
-                aria-hidden="true"
-                style={{
-                    position: 'absolute',
-                    inset: 0,
-                    borderRadius: 'inherit',
-                    pointerEvents: 'none',
-                    background:
-                        'radial-gradient(ellipse 60% 60% at 50% 55%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.32) 100%)',
-                }}
-            />
-
-            <span
                 className="absolute inset-0 flex items-center justify-center"
-                style={{ padding: 18 }}
+                style={{ padding: 14 }}
             >
                 <TileLogo
                     kind={tile.logoKind}
-                    brand={tile.brand}
+                    brand="#FFFFFF"
                     compact
                 />
             </span>
 
-            {tile.vip && <VipRibbon />}
+            {tile.vip && <span className="l-vip">VIP</span>}
 
             {tile.latestVersion &&
                 tile.currentVersion &&
@@ -68,42 +65,23 @@ export default function TileCard({
                     <span
                         style={{
                             position: 'absolute',
-                            top: 12,
-                            left: 12,
-                            padding: '4px 10px',
-                            borderRadius: 999,
-                            background: 'rgba(5,7,13,0.78)',
-                            border: '1px solid rgba(255,255,255,0.22)',
-                            fontSize: 9,
-                            letterSpacing: '0.18em',
-                            textTransform: 'uppercase',
-                            fontWeight: 700,
-                            color: '#FFFFFF',
+                            top: 8,
+                            left: 8,
+                            width: 12,
+                            height: 12,
+                            borderRadius: '50%',
+                            background: '#FF3D3D',
+                            boxShadow:
+                                '0 0 0 2px rgba(0,0,0,0.4), 0 0 8px rgba(255,61,61,0.8)',
+                            animation: 'l-pulse 1500ms ease-in-out infinite',
                         }}
-                    >
-                        Update
-                    </span>
+                    />
                 )}
         </button>
     );
 }
 
-/**
- * Resolve a 3-stop gradient ramp from either an explicit
- * `gradient` array on the tile, or by deriving deep / mid / bright
- * stops from the single `brand` colour.  Keeps the admin portal
- * UX simple — they only have to pick ONE colour per tile.
- */
-function resolveRamp(tile) {
-    if (Array.isArray(tile.gradient) && tile.gradient.length >= 3) {
-        return tile.gradient.slice(0, 3);
-    }
-    const brand = tile.brand || '#5DC8FF';
-    const { r, g, b } = parseHex(brand);
-    const deep = rgb(Math.round(r * 0.18), Math.round(g * 0.18), Math.round(b * 0.18));
-    const mid = rgb(Math.round(r * 0.55), Math.round(g * 0.55), Math.round(b * 0.55));
-    return [deep, mid, brand];
-}
+/* ───────── colour helpers ───────── */
 function parseHex(h) {
     const x = h.replace('#', '');
     const full = x.length === 3 ? x.split('').map((c) => c + c).join('') : x;
@@ -113,45 +91,16 @@ function parseHex(h) {
         b: parseInt(full.slice(4, 6), 16),
     };
 }
-function rgb(r, g, b) {
-    return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+function toHex(r, g, b) {
+    return `#${[r, g, b]
+        .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+        .join('')}`;
 }
-
-function VipRibbon() {
-    return (
-        <span
-            aria-hidden="true"
-            style={{
-                position: 'absolute',
-                top: 0,
-                right: 0,
-                width: 78,
-                height: 78,
-                overflow: 'hidden',
-                pointerEvents: 'none',
-            }}
-        >
-            <span
-                style={{
-                    position: 'absolute',
-                    top: 14,
-                    right: -28,
-                    transform: 'rotate(45deg)',
-                    width: 120,
-                    padding: '5px 0',
-                    textAlign: 'center',
-                    fontSize: 10,
-                    fontWeight: 800,
-                    letterSpacing: '0.32em',
-                    color: '#1A0F00',
-                    background:
-                        'linear-gradient(135deg, #FFE38A 0%, #F5C047 35%, #D69826 55%, #F5C047 75%, #FFE38A 100%)',
-                    boxShadow:
-                        '0 6px 14px -4px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.35) inset',
-                }}
-            >
-                VIP
-            </span>
-        </span>
-    );
+function lighten(hex, amount) {
+    const { r, g, b } = parseHex(hex);
+    return toHex(r + (255 - r) * amount, g + (255 - g) * amount, b + (255 - b) * amount);
+}
+function darken(hex, amount) {
+    const { r, g, b } = parseHex(hex);
+    return toHex(r * (1 - amount), g * (1 - amount), b * (1 - amount));
 }
