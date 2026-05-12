@@ -246,3 +246,57 @@
 }
 .l-modal-bg   { animation: l-modal-fade 200ms ease-out both; }
 .l-modal-card { animation: l-modal-scale 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* ============================================================
+ * V2-ALIGNED SIDE RAIL
+ *   Slim 76 px-wide static rail pinned to the left edge,
+ *   vertically centred so it sits about half-way down the
+ *   screen — exactly the placement the user asked for in the
+ *   V2 reference screenshot.  No expand-on-focus, no labels:
+ *   just six icon buttons + a tiny build tag at the bottom.
+ * ============================================================ */
+.l-side-rail {
+    position: fixed;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 76px;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 0;
+    background: transparent;
+    pointer-events: auto;
+}
+.l-rail-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.78);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    outline: none;
+    transition:
+        background 160ms ease,
+        color 160ms ease,
+        transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        box-shadow 180ms ease;
+}
+.l-rail-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+.l-rail-tag {
+    margin-top: 10px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 9px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.32);
+}

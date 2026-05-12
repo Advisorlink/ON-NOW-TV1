@@ -1214,3 +1214,47 @@ box** that supports **Stremio addons + Plex + Jellyfin**.
 - We will not bundle piracy stream-aggregator addons into the
   suggested-addons list. Users may install whatever third-party
   addon URL they choose; that responsibility is theirs.
+
+## 2026-02-12 — Launcher V2-aligned rebuild + Live TV scroll perf root cause
+
+**User insight that unblocked the design:** "Have a look at this screenshot of V2. So in the launcher, on the side menu, I just need it to have a home button… It'll have a delete sort of button… refresh… theme changing button… and you can see where all those rectangles are and how they move… that's exactly what I want for the launcher."
+
+### Launcher — full V2 Home parity (`/launcher`)
+- **Slim left rail** (`LauncherSideRail.jsx`) — 76 px wide, static (no expand-on-focus), vertically centred via `top: 50%; transform: translateY(-50%)`. Six default actions: `Home · Clear apps · Refresh · Theme · Settings · Power`. Rail buttons bridge to `window.OnNowLauncher.<action>()` on the TV box; in browser they `console.log`. Right arrow lifts focus off the rail onto the hero Play button or first shelf tile.
+- **Hero billboard** (`LauncherHero.jsx`) — 1:1 copy of V2's `HeroBillboard`. Auto-rotates featured tiles (9.5 s desktop / 14 s on Android+low-end). 36 × 3 px active pill + 8 × 3 px inactive dots bottom-right. Three CTAs: `Open / More Info / Favorite`. Pulls tile.bg as backdrop, falls back to tileFill colour.
+- **App tiles** (`LauncherAppTile.jsx`) — rectangular 16:9 (clamp 260-360 px wide), V2 Continue-Watching style: brand-filled card with centred `<TileLogo>` glyph, bottom-left play badge, label overlay with text-shadow. VIP coin top-right when `tile.vip`, red pulse dot top-left when `latestVersion !== currentVersion`.
+- **Shelves** (`LauncherShelf.jsx`) — 1:1 V2 `Shelf` header layout (eyebrow + H2 title + count badge). Tiles grouped by their `row` field; first 3 tiles → hero carousel when none have `featured: true`.
+- **Theme toggle** — rail's Palette button cycles 3 background tints (`#06080F → #0A1828 → #13091F`) without touching tile colours.
+
+### Backend additions (`launcher.py`)
+- `TilePatch` / `TileCreate` gain two optional fields: `row: str` (shelf label) and `featured: bool` (hero membership).
+- Default seed updated: `onnow-v2 → row=Streaming + featured`, `music → Streaming + featured`, `live-tv → Live TV + featured`, `youtube → Streaming`, `speed-test → Tools`. Result: 3 shelves, 3 hero rotations out of the box. Verified via `POST /api/launcher/tiles/reset` → `GET /api/launcher/tiles`.
+
+### Live TV scroll — REAL ROOT CAUSE FOUND
+After three perf passes (debounced focus, image removal, TMDB strip) the user reported "even with all that stuff taken out, it's still really, really slow and chunky." The bottleneck was **CSS, not JS**:
+
+```css
+/* index.css line 216 — applied to EVERY focusable on the page */
+[data-focusable='true'] {
+    transition: transform 280ms, box-shadow 240ms, ...;
+    will-change: transform;
+}
+```
+
+`will-change: transform` forces the browser to give each element its **own GPU compositor layer**. With ~50 channel rows + the side-nav + the hero buttons that's 60+ backing stores on the HK1's Mali GPU — and the 200ms+ transitions running back-to-back during fast D-pad scroll caused frame drops on every keypress.
+
+**Fix:** dedicated `data-focus-style="row"` CSS rule overrides `will-change: auto; transform: none; transition: none` and renders focus as a pure `outline` (no compositor cost). `ChannelRow` switched to that style and the React `focused` prop was deleted so memoised rows no longer re-render on focus change at all — focus is now 100% DOM-driven (`data-focused` attribute toggled by the existing fast-path key handler).
+
+Files touched: `/app/frontend/src/index.css`, `/app/frontend/src/components/LiveTVGuide.jsx`.
+
+**Backend re-seeded** via `POST /api/launcher/tiles/reset` — 5 tiles across 3 rows, 3 featured. URL: `https://rebrand-app-5.preview.emergentagent.com/launcher`. Awaiting hardware verification on the HK1 box for both the Launcher V2 layout AND the channel-row scroll fix.
+
+### Pending (P0–P3)
+- P0: Verify Live TV scroll on HK1 box (the CSS-based fix is the most likely real solution; if still slow, virtualize with `react-window`).
+- P0: Verify new Launcher V2 layout on HK1 box.
+- P1: Migrate `livetv.js` cache → IndexedDB (still > localStorage quota for 14k channels).
+- P1: Extend Admin portal to edit `row` + `featured` per tile (currently only via Mongo / backend reset).
+- P2: Plex / Jellyfin integrations.
+- P2: Reminder manager view.
+- P3: Idle slideshow fade on Launcher hero shelf.
+

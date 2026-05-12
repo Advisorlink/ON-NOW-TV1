@@ -77,6 +77,8 @@ DEFAULT_TILES: List[dict] = [
         "currentVersion": "1.0.0",
         "latestVersion": "1.0.0",
         "order": 1,
+        "row": "Streaming",
+        "featured": True,
     },
     {
         "id": "music",
@@ -98,6 +100,8 @@ DEFAULT_TILES: List[dict] = [
         "currentVersion": "",
         "latestVersion": "",
         "order": 2,
+        "row": "Streaming",
+        "featured": True,
     },
     {
         "id": "live-tv",
@@ -120,13 +124,15 @@ DEFAULT_TILES: List[dict] = [
         "currentVersion": "",
         "latestVersion": "",
         "order": 3,
+        "row": "Live TV",
+        "featured": True,
     },
     {
         "id": "youtube",
         "title": "YouTube",
         "eyebrow": "Video · live · creators",
         "synopsis": (
-            "Music, vlogs and the world’s biggest video library — "
+            "Music, vlogs and the world\u2019s biggest video library \u2014 "
             "sign in to bring your subs across."
         ),
         "synopsisHighlights": ["Music", "vlogs", "biggest video library"],
@@ -141,6 +147,8 @@ DEFAULT_TILES: List[dict] = [
         "currentVersion": "",
         "latestVersion": "",
         "order": 4,
+        "row": "Streaming",
+        "featured": False,
     },
     {
         "id": "speed-test",
@@ -162,6 +170,8 @@ DEFAULT_TILES: List[dict] = [
         "currentVersion": "",
         "latestVersion": "",
         "order": 5,
+        "row": "Tools",
+        "featured": False,
     },
 ]
 
@@ -193,6 +203,9 @@ class TilePatch(BaseModel):
     currentVersion: Optional[str] = None
     latestVersion: Optional[str] = None
     order: Optional[int] = None
+    # V2-aligned layout fields
+    row: Optional[str] = None       # which shelf the tile lives on
+    featured: Optional[bool] = None # show in hero carousel
 
 
 class TileCreate(BaseModel):
@@ -208,6 +221,8 @@ class TileCreate(BaseModel):
     cta: str = "Open"
     ctaAccent: str = "#5DC8FF"
     order: int = 99
+    row: str = "Apps"
+    featured: bool = False
 
 
 class TilesResponse(BaseModel):

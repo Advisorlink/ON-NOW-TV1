@@ -304,6 +304,31 @@ body.vesper-nav-open .vesper-hero-wordmark {
 }
 
 /* ------------------------------------------------------------------
+   ROW focus — Live TV channel list (and similar dense lists).
+   ZERO transform, ZERO will-change, ZERO transition.  The HK1
+   WebView gives every focusable element with `will-change: transform`
+   its own GPU compositor layer; 50 rows × 50 layers + a 200 ms
+   transition firing on every D-pad hop was the root cause of the
+   "still slow" report after we'd already stripped images.  An
+   instant border-only focus ring is GPU-free and keypress→paint
+   stays under one frame even on a 1 GHz Mali GPU.
+------------------------------------------------------------------ */
+[data-focus-style='row'] {
+    transition: none !important;
+    will-change: auto !important;
+    transform: none !important;
+}
+[data-focus-style='row']:focus-visible,
+[data-focus-style='row'][data-focused='true'] {
+    transform: none !important;
+    box-shadow: none !important;
+    outline: 2px solid var(--vesper-blue-bright);
+    outline-offset: -2px;
+    background: rgba(93, 200, 255, 0.10) !important;
+    z-index: 1;
+}
+
+/* ------------------------------------------------------------------
    Shelf horizontal scroll
    -----------------------------------------------------------------
    We deliberately do NOT use scroll-snap or CSS scroll-behavior

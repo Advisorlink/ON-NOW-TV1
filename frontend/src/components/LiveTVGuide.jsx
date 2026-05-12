@@ -857,10 +857,6 @@ export default function LiveTVGuide({ onSignOut }) {
                                     index={i}
                                     isFav={favIds.has(String(ch.stream_id))}
                                     nowEpg={nowEpgByCh.get(ch.stream_id)}
-                                    focused={
-                                        focusedChannel?.stream_id ===
-                                        ch.stream_id
-                                    }
                                     onFocus={onChannelFocus}
                                     onClick={onChannelClick}
                                 />
@@ -1168,27 +1164,32 @@ const ChannelRow = React.memo(function ChannelRow({
     index,
     isFav,
     nowEpg,
-    focused,
     onFocus,
     onClick,
 }) {
+    // NOTE: the visual focus ring is driven *entirely* by the
+    // CSS rule for [data-focus-style='row']:focus-visible /
+    // [data-focused='true'].  We do NOT take a `focused` prop
+    // here — that prop changed twice per D-pad press (one for
+    // the row losing focus, one for the row gaining it) and
+    // forced React to re-render two memoised rows even though
+    // the only visible change is a border colour.  The DOM
+    // `data-focused` attribute is toggled by the fast-path
+    // keydown handler in LiveTVGuide directly on the element,
+    // so paint stays surgical and React stays uninvolved.
     return (
         <button
             data-testid={`channel-${channel.stream_id}`}
             data-focusable="true"
-            data-focus-style="pill"
+            data-focus-style="row"
             tabIndex={0}
             onFocus={() => onFocus(channel)}
             onClick={() => onClick(channel)}
             className="w-full text-left flex items-center gap-4 rounded-xl relative"
             style={{
                 padding: '12px 16px',
-                background: focused
-                    ? 'linear-gradient(90deg, rgba(93,200,255,0.10) 0%, rgba(93,200,255,0.02) 100%)'
-                    : 'rgba(13,18,28,0.6)',
-                border: focused
-                    ? '1px solid rgba(93,200,255,0.35)'
-                    : '1px solid rgba(255,255,255,0.04)',
+                background: 'rgba(13,18,28,0.6)',
+                border: '1px solid rgba(255,255,255,0.04)',
             }}
         >
             <span
@@ -1196,9 +1197,7 @@ const ChannelRow = React.memo(function ChannelRow({
                 style={{
                     width: 36,
                     fontSize: 12,
-                    color: focused
-                        ? 'var(--vesper-blue-bright)'
-                        : 'var(--vesper-text-3)',
+                    color: 'var(--vesper-text-3)',
                     letterSpacing: '0.1em',
                 }}
             >
