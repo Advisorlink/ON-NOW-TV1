@@ -231,3 +231,40 @@
     color: rgba(230, 234, 242, 0.6);
     margin-top: 8px;
 }
+
+/* Sticky save bar — pinned to bottom of viewport when an edit
+   is unsaved.  Replaces "Did I miss the save button?" anxiety. */
+.ladmin-sticky-save {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 12px 18px;
+    border-radius: 14px;
+    background: rgba(10, 14, 22, 0.94);
+    border: 1px solid rgba(93, 200, 255, 0.45);
+    box-shadow:
+        0 12px 32px -10px rgba(0, 0, 0, 0.6),
+        0 0 0 1px rgba(255, 255, 255, 0.05) inset,
+        0 0 24px -6px rgba(93, 200, 255, 0.45);
+    backdrop-filter: blur(12px);
+    animation: ladmin-sticky-pop 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    min-width: 360px;
+    max-width: 80vw;
+}
+.ladmin-sticky-msg {
+    font-size: 13px;
+    color: rgba(230, 234, 242, 0.85);
+}
+.ladmin-sticky-msg b {
+    color: #FFB066;
+    font-weight: 700;
+}
+@keyframes ladmin-sticky-pop {
+    from { opacity: 0; transform: translate(-50%, 18px); }
+    to   { opacity: 1; transform: translate(-50%, 0); }
+}

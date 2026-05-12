@@ -18,6 +18,24 @@ import './admin.css';
 const API_BASE = `${process.env.REACT_APP_BACKEND_URL}/api/launcher`;
 
 /**
+ * Notify any open launcher tabs that tiles changed so they
+ * refresh immediately instead of waiting for the 8 s poll.
+ *   • Same-tab: dispatch a CustomEvent
+ *   • Same browser, other tab: bump a localStorage key
+ *     (the launcher listens to the `storage` event)
+ */
+function broadcastTilesUpdated() {
+    try {
+        window.dispatchEvent(new CustomEvent('onnow-launcher:tiles-updated'));
+        // localStorage 'storage' events ONLY fire in OTHER tabs of
+        // the same origin, so this is our cross-tab signal.
+        localStorage.setItem('onnow-launcher:tick', String(Date.now()));
+    } catch (_e) {
+        /* private mode etc. — non-fatal */
+    }
+}
+
+/**
  * Admin portal for the OnNow Launcher.
  *
  * Lists every tile.  Selecting one shows an edit panel where you
@@ -30,7 +48,6 @@ export default function AdminLauncher() {
     const [tiles, setTiles] = useState([]);
     const [activeId, setActiveId] = useState(null);
     const [storage, setStorage] = useState({ files: 0, human: '0 B' });
-    const [settings, setSettings] = useState({ shelfStyle: 'solid', shelfColor: '#0E3380' });
     const [loading, setLoading] = useState(true);
     const [savedAt, setSavedAt] = useState(0);
 
@@ -39,37 +56,19 @@ export default function AdminLauncher() {
     const fetchTiles = useCallback(async () => {
         setLoading(true);
         try {
-            const [tRes, sRes, settRes] = await Promise.all([
+            const [tRes, sRes] = await Promise.all([
                 fetch(`${API_BASE}/tiles`, { cache: 'no-store' }),
                 fetch(`${API_BASE}/storage`, { cache: 'no-store' }),
-                fetch(`${API_BASE}/settings`, { cache: 'no-store' }),
             ]);
             const tData = await tRes.json();
             const sData = await sRes.json();
-            const settData = await settRes.json();
             setTiles(tData.tiles || []);
             setStorage(sData);
-            setSettings(settData);
             if (!activeId && tData.tiles?.length) setActiveId(tData.tiles[0].id);
         } finally {
             setLoading(false);
         }
     }, [activeId]);
-
-    const patchSettings = useCallback(async (patch) => {
-        const res = await fetch(`${API_BASE}/settings`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(patch),
-        });
-        if (!res.ok) {
-            window.alert(`Save failed: ${await res.text()}`);
-            return;
-        }
-        const updated = await res.json();
-        setSettings(updated);
-        setSavedAt(Date.now());
-    }, []);
 
     useEffect(() => {
         fetchTiles();
@@ -93,6 +92,7 @@ export default function AdminLauncher() {
                 list.map((t) => (t.id === updated.id ? updated : t))
             );
             setSavedAt(Date.now());
+            broadcastTilesUpdated();
         },
         [active]
     );
@@ -101,6 +101,7 @@ export default function AdminLauncher() {
         if (!window.confirm('Reset every tile to the shipped defaults? Edits will be lost.')) return;
         await fetch(`${API_BASE}/tiles/reset`, { method: 'POST' });
         await fetchTiles();
+        broadcastTilesUpdated();
     }, [fetchTiles]);
 
     const deleteTile = useCallback(async () => {
@@ -109,6 +110,7 @@ export default function AdminLauncher() {
         await fetch(`${API_BASE}/tiles/${active.id}`, { method: 'DELETE' });
         await fetchTiles();
         setActiveId(null);
+        broadcastTilesUpdated();
     }, [active, fetchTiles]);
 
     const createTile = useCallback(async () => {
@@ -128,6 +130,7 @@ export default function AdminLauncher() {
         }
         await fetchTiles();
         setActiveId(id);
+        broadcastTilesUpdated();
     }, [tiles.length, fetchTiles]);
 
     /**
@@ -152,6 +155,7 @@ export default function AdminLauncher() {
                 body: JSON.stringify({ ids: stamped.map((t) => t.id) }),
             });
             setSavedAt(Date.now());
+            broadcastTilesUpdated();
         } catch (e) {
             // eslint-disable-next-line no-console
             console.warn('[admin] reorder failed', e);
@@ -173,53 +177,6 @@ export default function AdminLauncher() {
             ) : (
                 <div className="ladmin-grid">
                     <div>
-                        <div
-                            className="ladmin-card"
-                            style={{ marginBottom: 16 }}
-                            data-testid="admin-shelf-card"
-                        >
-                            <h2>Shelf appearance</h2>
-                            <div className="ladmin-sub">
-                                The bar your tiles sit on at the bottom of the launcher.
-                            </div>
-                            <div
-                                className="ladmin-field-inline"
-                                style={{ marginTop: 14 }}
-                            >
-                                <div className="ladmin-field" style={{ flex: 1 }}>
-                                    <label>Style</label>
-                                    <select
-                                        value={settings.shelfStyle || 'solid'}
-                                        onChange={(e) =>
-                                            patchSettings({ shelfStyle: e.target.value })
-                                        }
-                                        data-testid="admin-shelf-style"
-                                    >
-                                        <option value="solid">Solid colour bar</option>
-                                        <option value="glass">Frosted glass bar</option>
-                                    </select>
-                                </div>
-                                <div className="ladmin-field" style={{ flex: 1 }}>
-                                    <label>Colour (solid only)</label>
-                                    <input
-                                        type="text"
-                                        value={settings.shelfColor || '#0E3380'}
-                                        onChange={(e) =>
-                                            setSettings((s) => ({
-                                                ...s,
-                                                shelfColor: e.target.value,
-                                            }))
-                                        }
-                                        onBlur={(e) =>
-                                            patchSettings({ shelfColor: e.target.value })
-                                        }
-                                        placeholder="#0E3380"
-                                        data-testid="admin-shelf-color"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
                         <div className="ladmin-card">
                         <div
                             style={{
@@ -253,7 +210,15 @@ export default function AdminLauncher() {
                             style={{ marginTop: 14 }}
                         >
                             Drag the <GripVertical size={11} style={{ display: 'inline', verticalAlign: -1 }} /> handle to reorder tiles —
-                            position #1 is leftmost on the launcher.
+                            position #1 is leftmost on each shelf.
+                        </p>
+                        <p
+                            className="ladmin-sub"
+                            style={{ marginTop: 8, fontSize: 11, opacity: 0.7 }}
+                        >
+                            Tip: edit the <b>Row</b> field on a tile to put it on a different shelf
+                            (e.g. "Streaming", "Live TV", "Tools"). Toggle <b>Featured</b>
+                            to add it to the hero carousel at the top of the launcher.
                         </p>
                         </div>
                     </div>
@@ -435,8 +400,22 @@ function Editor({ tile, onPatch, onDelete, onAfterUpload }) {
         if (Object.keys(patch).length) onPatch(patch);
     };
 
+    // Ctrl/Cmd+S inside the editor saves — a small power-user nicety
+    // that means you never have to scroll to the top to hit Save.
+    useEffect(() => {
+        const onKey = (e) => {
+            if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+                e.preventDefault();
+                if (dirty) saveAll();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [dirty, draft, tile]);
+
     return (
-        <div className="ladmin-card">
+        <div className="ladmin-card" style={{ position: 'relative' }}>
             <div
                 style={{
                     display: 'flex',
@@ -445,7 +424,29 @@ function Editor({ tile, onPatch, onDelete, onAfterUpload }) {
                     marginBottom: 16,
                 }}
             >
-                <h2>Edit · {tile.title}</h2>
+                <h2>
+                    Edit · {tile.title}{' '}
+                    {dirty && (
+                        <span
+                            data-testid="admin-dirty-badge"
+                            style={{
+                                display: 'inline-block',
+                                marginLeft: 10,
+                                padding: '2px 10px',
+                                fontSize: 11,
+                                letterSpacing: '0.16em',
+                                textTransform: 'uppercase',
+                                borderRadius: 999,
+                                background: 'rgba(255, 158, 61, 0.18)',
+                                color: '#FFB066',
+                                border: '1px solid rgba(255, 158, 61, 0.5)',
+                                verticalAlign: 'middle',
+                            }}
+                        >
+                            Unsaved
+                        </span>
+                    )}
+                </h2>
                 <div style={{ display: 'flex', gap: 8 }}>
                     <button
                         className="ladmin-btn ladmin-btn-danger"
@@ -634,7 +635,82 @@ function Editor({ tile, onPatch, onDelete, onAfterUpload }) {
                 </div>
             </div>
 
+            {/* ─── V2 layout: which shelf, hero membership ─── */}
+            <div className="ladmin-field-inline">
+                <div className="ladmin-field" style={{ flex: 2 }}>
+                    <label>Row (which shelf the tile lives on)</label>
+                    <input
+                        type="text"
+                        value={draft.row || ''}
+                        onChange={(e) => setField('row', e.target.value)}
+                        placeholder='e.g. "Streaming", "Live TV", "Tools"'
+                        data-testid="admin-tile-row"
+                        list="admin-row-suggestions"
+                    />
+                    <datalist id="admin-row-suggestions">
+                        <option value="Streaming" />
+                        <option value="Live TV" />
+                        <option value="Tools" />
+                        <option value="Apps" />
+                        <option value="Games" />
+                        <option value="Music" />
+                    </datalist>
+                </div>
+                <div className="ladmin-field" style={{ flex: 1 }}>
+                    <label>Featured in hero carousel</label>
+                    <select
+                        value={draft.featured ? 'yes' : 'no'}
+                        onChange={(e) =>
+                            setField('featured', e.target.value === 'yes')
+                        }
+                        data-testid="admin-tile-featured"
+                    >
+                        <option value="no">No</option>
+                        <option value="yes">Yes — rotate in hero</option>
+                    </select>
+                </div>
+            </div>
+
             <ApkUploader tile={tile} onUploaded={onAfterUpload} />
+
+            {/* Sticky save bar — slides up from the bottom of the
+                viewport whenever there are unsaved changes.  The
+                user never has to scroll back up to find the Save
+                button (or wonder if a change registered). */}
+            {dirty && (
+                <div
+                    data-testid="admin-sticky-save"
+                    className="ladmin-sticky-save"
+                >
+                    <span className="ladmin-sticky-msg">
+                        You have <b>unsaved changes</b> to "{tile.title}"
+                    </span>
+                    <div style={{ display: 'flex', gap: 10 }}>
+                        <button
+                            className="ladmin-btn"
+                            onClick={() => setDraft(tile)}
+                        >
+                            Discard
+                        </button>
+                        <button
+                            className="ladmin-btn ladmin-btn-primary"
+                            onClick={saveAll}
+                            data-testid="admin-tile-save-sticky"
+                        >
+                            <Save size={14} /> Save changes
+                            <span
+                                style={{
+                                    opacity: 0.6,
+                                    fontSize: 11,
+                                    marginLeft: 8,
+                                }}
+                            >
+                                ⌘S
+                            </span>
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

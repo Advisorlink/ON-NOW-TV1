@@ -40,36 +40,67 @@ export default function LauncherHome() {
     const [toasts, setToasts] = useState(initialNotifications);
     const [updateTile, setUpdateTile] = useState(null);
 
-    // -------- fetch tiles from backend --------
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            try {
-                const res = await fetch(`${API_BASE}/tiles`, {
-                    cache: 'no-store',
-                });
-                if (!res.ok) throw new Error(`status ${res.status}`);
-                const data = await res.json();
-                if (cancelled) return;
-                if (Array.isArray(data?.tiles) && data.tiles.length) {
-                    const resolved = data.tiles.map((t) => ({
-                        ...t,
-                        bg:
-                            t.bg && t.bg.startsWith('/')
-                                ? `${process.env.REACT_APP_BACKEND_URL}${t.bg}`
-                                : t.bg,
-                    }));
-                    setTiles(resolved);
-                }
-            } catch (e) {
-                // eslint-disable-next-line no-console
-                console.warn('[launcher] tile fetch failed, using fallback', e);
+    // -------- fetch tiles from backend (with live refresh) --------
+    //
+    // The admin portal lives at /admin/launcher.  Edits there
+    // update MongoDB but the launcher itself was caching the
+    // first fetch forever — user kept asking "why doesn't my
+    // change show up?".  We now refetch:
+    //   • on mount
+    //   • every 8 seconds while the tab is visible
+    //   • whenever the tab regains visibility (alt-tab back)
+    //   • whenever any window in the same browser broadcasts
+    //     `onnow-launcher:tiles-updated` (admin emits this on save)
+    const refetchTiles = useCallback(async () => {
+        try {
+            const res = await fetch(`${API_BASE}/tiles`, {
+                cache: 'no-store',
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (Array.isArray(data?.tiles) && data.tiles.length) {
+                const resolved = data.tiles.map((t) => ({
+                    ...t,
+                    bg:
+                        t.bg && t.bg.startsWith('/')
+                            ? `${process.env.REACT_APP_BACKEND_URL}${t.bg}`
+                            : t.bg,
+                }));
+                setTiles(resolved);
             }
-        })();
-        return () => {
-            cancelled = true;
-        };
+        } catch (e) {
+            // eslint-disable-next-line no-console
+            console.warn('[launcher] tile refetch failed', e);
+        }
     }, []);
+
+    useEffect(() => {
+        refetchTiles();
+
+        const onVis = () => {
+            if (document.visibilityState === 'visible') refetchTiles();
+        };
+        const onUpdate = () => refetchTiles();
+        const onStorage = (e) => {
+            if (e.key === 'onnow-launcher:tick') refetchTiles();
+        };
+
+        const id = setInterval(refetchTiles, 8000);
+        document.addEventListener('visibilitychange', onVis);
+        window.addEventListener('focus', refetchTiles);
+        window.addEventListener('onnow-launcher:tiles-updated', onUpdate);
+        // Cross-tab signal: admin writes to localStorage on save,
+        // launcher tabs catch the storage event and refetch.
+        window.addEventListener('storage', onStorage);
+
+        return () => {
+            clearInterval(id);
+            document.removeEventListener('visibilitychange', onVis);
+            window.removeEventListener('focus', refetchTiles);
+            window.removeEventListener('onnow-launcher:tiles-updated', onUpdate);
+            window.removeEventListener('storage', onStorage);
+        };
+    }, [refetchTiles]);
 
     // -------- group into shelves + heroes --------
     //
