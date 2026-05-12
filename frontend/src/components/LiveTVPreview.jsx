@@ -13,7 +13,7 @@ import { Loader2, AlertCircle } from 'lucide-react';
  * Re-tunes whenever `streamUrl` changes; aggressively destroys the
  * previous Hls instance to avoid leaks when the user surfs channels.
  */
-export default function LiveTVPreview({ streamUrl, channelName }) {
+export default function LiveTVPreview({ streamUrl, channelName, channelLogo }) {
     const videoRef = useRef(null);
     const hlsRef = useRef(null);
     const [state, setState] = useState('idle'); // idle | loading | playing | error
@@ -71,13 +71,33 @@ export default function LiveTVPreview({ streamUrl, channelName }) {
 
         if (Hls.isSupported()) {
             const hls = new Hls({
-                lowLatencyMode: false,
-                liveSyncDurationCount: 3,
-                liveMaxLatencyDurationCount: 6,
-                manifestLoadingTimeOut: 10000,
+                // Aggressive startup config — we want the live stream
+                // playing as fast as humanly possible in WebView.
+                lowLatencyMode: true,
+                // Start at the lowest rendition so we don't wait for
+                // 4 MB of 1080p key-frames before showing anything.
+                // ABR will scale up within a couple of seconds.
+                startLevel: 0,
+                // Only buffer a few seconds at start; we're live so
+                // we don't care about future content yet.
+                maxBufferLength: 6,
+                maxMaxBufferLength: 12,
+                backBufferLength: 0,
+                liveSyncDurationCount: 1,
+                liveMaxLatencyDurationCount: 3,
+                manifestLoadingTimeOut: 4000,
                 manifestLoadingMaxRetry: 2,
-                fragLoadingTimeOut: 12000,
-                fragLoadingMaxRetry: 3,
+                manifestLoadingRetryDelay: 250,
+                fragLoadingTimeOut: 8000,
+                fragLoadingMaxRetry: 4,
+                fragLoadingRetryDelay: 250,
+                // Skip costly progressive parsing when not needed.
+                progressive: false,
+                enableWorker: true,
+                // Prefetch the first fragment as soon as the manifest
+                // is parsed — biggest single perceived-perf win.
+                startFragPrefetch: true,
+                testBandwidth: false,
             });
             hls.loadSource(streamUrl);
             hls.attachMedia(video);
@@ -163,9 +183,31 @@ export default function LiveTVPreview({ streamUrl, channelName }) {
             {(state === 'loading' || state === 'idle') && (
                 <div
                     className="absolute inset-0 flex flex-col items-center justify-center gap-3"
-                    style={{ color: 'var(--vesper-text-2)' }}
+                    style={{
+                        color: 'var(--vesper-text-2)',
+                        background:
+                            'radial-gradient(circle at 50% 50%, rgba(93,200,255,0.12) 0%, rgba(0,0,0,0.96) 70%)',
+                    }}
                 >
-                    <Loader2 className="vesper-spin" size={32} />
+                    {channelLogo ? (
+                        <img
+                            src={channelLogo}
+                            alt=""
+                            onError={(e) =>
+                                (e.currentTarget.style.display = 'none')
+                            }
+                            style={{
+                                maxWidth: 160,
+                                maxHeight: 100,
+                                objectFit: 'contain',
+                                opacity: 0.9,
+                                filter: 'drop-shadow(0 6px 24px rgba(0,0,0,0.6))',
+                                animation: 'vesper-pulse 1.4s ease-in-out infinite',
+                            }}
+                        />
+                    ) : (
+                        <Loader2 className="vesper-spin" size={32} />
+                    )}
                     <div
                         className="vesper-mono"
                         style={{

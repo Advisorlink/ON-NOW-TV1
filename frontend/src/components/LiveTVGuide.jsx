@@ -357,6 +357,29 @@ export default function LiveTVGuide({ onSignOut }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [playingChannel?.stream_id]);
 
+    // PRE-WARM: as soon as the user focuses (not clicks) a channel,
+    // quietly resolve its HLS URL and ping `getHost()` so the
+    // moment they hit OK the only work left is HLS manifest parsing.
+    // Does NOT mount the <video> tag — purely a network pre-flight.
+    useEffect(() => {
+        if (!focusedChannel?.stream_id) return undefined;
+        let cancelled = false;
+        const t = setTimeout(async () => {
+            if (cancelled) return;
+            try {
+                // Resolve URL — getStreamUrl warms getHost() cache too.
+                await getStreamUrl(creds, focusedChannel.stream_id, 'm3u8');
+            } catch {
+                /* ignore */
+            }
+        }, 250);
+        return () => {
+            cancelled = true;
+            clearTimeout(t);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [focusedChannel?.stream_id]);
+
     // Stop the preview when the user navigates AWAY from this page
     // entirely (component unmount handles it via cleanup above).
 
@@ -737,6 +760,7 @@ function Hero({
                     <LiveTVPreview
                         streamUrl={previewUrl}
                         channelName={channel?.name}
+                        channelLogo={channel?.stream_icon}
                     />
                 ) : (
                     <div
