@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 
 /**
- * Top-right clock cluster — date stacked above time, matching the
- * reference design.  Polls every 15 s.
+ * Top-right date / time cluster, styled to match the reference:
+ *   "Tuesday, May 12"
+ *   "08 : 25 PM"
+ * The colon has noticeable side-space — that's the reference look.
  */
 export default function ClockStatusBar() {
     const [now, setNow] = useState(() => new Date());
@@ -16,6 +18,7 @@ export default function ClockStatusBar() {
     const mer = hh >= 12 ? 'PM' : 'AM';
     hh = ((hh + 11) % 12) + 1;
     const mm = String(now.getMinutes()).padStart(2, '0');
+    const hhPadded = String(hh).padStart(2, '0');
     const date = now.toLocaleDateString(undefined, {
         weekday: 'long',
         day: 'numeric',
@@ -34,32 +37,40 @@ export default function ClockStatusBar() {
                     color: 'rgba(255,255,255,0.62)',
                     fontSize: 13,
                     fontWeight: 500,
-                    letterSpacing: '0.02em',
+                    letterSpacing: '0.01em',
                 }}
             >
                 {date}
             </span>
             <span
-                className="l-title"
                 style={{
-                    fontSize: 30,
-                    color: 'var(--l-fg-0)',
-                    letterSpacing: '-0.02em',
-                    fontVariantNumeric: 'tabular-nums',
-                    lineHeight: 1,
+                    fontFamily:
+                        "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter Tight', sans-serif",
+                    fontSize: 26,
+                    color: '#FFFFFF',
                     fontWeight: 700,
+                    letterSpacing: '-0.01em',
+                    lineHeight: 1,
+                    fontVariantNumeric: 'tabular-nums',
                 }}
             >
-                {hh}
-                <span style={{ color: 'var(--l-accent)' }}>:</span>
+                {hhPadded}
+                <span
+                    style={{
+                        margin: '0 8px',
+                        color: 'rgba(255,255,255,0.85)',
+                    }}
+                >
+                    :
+                </span>
                 {mm}
                 <span
                     style={{
                         fontSize: 14,
-                        marginLeft: 8,
-                        color: 'rgba(255,255,255,0.55)',
+                        marginLeft: 10,
+                        color: 'rgba(255,255,255,0.7)',
                         fontWeight: 600,
-                        letterSpacing: '0.08em',
+                        letterSpacing: '0.04em',
                     }}
                 >
                     {mer}

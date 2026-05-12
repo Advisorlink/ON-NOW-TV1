@@ -1,0 +1,207 @@
+/* ===========================================================
+ * OnNow Launcher Admin portal — keyboard / mouse friendly.
+ * Scoped to .ladmin so it doesn't bleed into anything else.
+ * =========================================================== */
+
+.ladmin {
+    min-height: 100dvh;
+    background: #07090F;
+    color: #E6EAF2;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display',
+        'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 32px 48px 80px;
+}
+
+.ladmin h1 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+.ladmin h2 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0 0 8px;
+}
+.ladmin .ladmin-sub {
+    font-size: 13px;
+    color: rgba(230, 234, 242, 0.55);
+    margin-top: 6px;
+}
+
+.ladmin-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ladmin-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 24px;
+}
+
+.ladmin-card {
+    background: #0C0F18;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 14px;
+    padding: 22px 24px;
+}
+
+.ladmin-tile-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    background: #0E121C;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: border-color 120ms ease-out, background 120ms ease-out;
+}
+.ladmin-tile-row:hover { border-color: rgba(255, 255, 255, 0.18); background: #131724; }
+.ladmin-tile-row[data-active='true'] {
+    border-color: #5DC8FF;
+    background: rgba(93, 200, 255, 0.07);
+}
+.ladmin-tile-thumb {
+    width: 80px;
+    height: 50px;
+    border-radius: 6px;
+    background-size: cover;
+    background-position: center;
+    flex-shrink: 0;
+    background-color: #1A1F2C;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ladmin-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+.ladmin-field label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+    color: rgba(230, 234, 242, 0.55);
+}
+.ladmin-field input[type='text'],
+.ladmin-field input[type='url'],
+.ladmin-field textarea,
+.ladmin-field select {
+    background: #07090F;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color 120ms ease-out;
+    width: 100%;
+}
+.ladmin-field input:focus,
+.ladmin-field textarea:focus,
+.ladmin-field select:focus {
+    border-color: #5DC8FF;
+}
+.ladmin-field textarea { resize: vertical; min-height: 90px; }
+.ladmin-field-inline {
+    display: flex;
+    gap: 14px;
+}
+.ladmin-field-inline > * { flex: 1; }
+
+.ladmin-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 13.5px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: transparent;
+    color: #E6EAF2;
+    cursor: pointer;
+    transition: background 120ms ease-out, border-color 120ms ease-out;
+}
+.ladmin-btn:hover { background: rgba(255, 255, 255, 0.06); }
+.ladmin-btn-primary {
+    background: #5DC8FF;
+    color: #001225;
+    border-color: transparent;
+}
+.ladmin-btn-primary:hover { background: #7AD2FF; }
+.ladmin-btn-danger {
+    color: #FF5D5D;
+    border-color: rgba(255, 93, 93, 0.35);
+}
+.ladmin-btn-danger:hover { background: rgba(255, 93, 93, 0.08); }
+
+.ladmin-uploader {
+    border: 1px dashed rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    padding: 18px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 120ms ease-out, background 120ms ease-out;
+    margin-bottom: 12px;
+}
+.ladmin-uploader:hover {
+    border-color: rgba(93, 200, 255, 0.6);
+    background: rgba(93, 200, 255, 0.04);
+}
+.ladmin-uploader[data-busy='true'] {
+    border-color: #5DC8FF;
+    background: rgba(93, 200, 255, 0.08);
+    cursor: progress;
+}
+
+.ladmin-preview {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+    background-size: cover;
+    background-position: center;
+    background-color: #1A1F2C;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+.ladmin-preview-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(230, 234, 242, 0.45);
+    font-size: 13px;
+}
+
+.ladmin-saved {
+    color: #4DDB94;
+    font-size: 12px;
+    font-weight: 600;
+    margin-left: 12px;
+    opacity: 0;
+    transition: opacity 200ms;
+}
+.ladmin-saved[data-visible='true'] { opacity: 1; }
+
+.ladmin-storage {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: rgba(230, 234, 242, 0.6);
+    margin-top: 8px;
+}

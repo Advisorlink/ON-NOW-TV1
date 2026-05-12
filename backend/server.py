@@ -1137,6 +1137,10 @@ app.include_router(api)
 from xtream import router as xtream_router  # noqa: E402
 app.include_router(xtream_router)
 
+# OnNow Launcher (tile config, image / APK uploads, admin portal API)
+from launcher import router as launcher_router  # noqa: E402
+app.include_router(launcher_router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

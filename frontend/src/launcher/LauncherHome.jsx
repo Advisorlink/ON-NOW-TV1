@@ -10,62 +10,75 @@ import ClockStatusBar from './components/ClockStatusBar';
 import NotificationToast from './components/NotificationToast';
 import ApkUpdateModal from './components/ApkUpdateModal';
 import SideNav from './components/SideNav';
-import {
-    featuredTiles,
-    notifications as initialNotifications,
-} from './data/mockTiles';
+import { fallbackTiles, notifications as initialNotifications } from './data/mockTiles';
+
+const API_BASE = `${process.env.REACT_APP_BACKEND_URL}/api/launcher`;
 
 /**
- * OnNow Launcher home — reference-design layout, refined finish.
- *
- *   ┌──┬─────────────────────────────────────────────────────────┐
- *   │📶│                                       Tuesday, May 12   │
- *   │🏠│ ▓▓▓▓▓▓▓▓▓▓▓ HERO (full-bleed image) ▓▓▓▓▓▓▓▓ 08:25 PM   │
- *   │🔍│ ▓  FEATURED                                          ▓  │
- *   │📡│ ▓  ON NOW TV V2                                      ▓  │
- *   │▦│ ▓  synopsis                                          ▓  │
- *   │  │ ▓  [ Watch now ]   Press OK                          ▓  │
- *   │  │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓  │
- *   │  │  ┌─────┐  ┌─────┐  ┌─────┐  ┌─────┐  ┌─────┐           │
- *   │  │  │ ON  │  │ ▶   │  │LIVE │  │ ▶   │  │ Wi  │           │
- *   │  │  │ NOW │  │Music│  │ TV  │  │YT   │  │ Spd │           │
- *   │  │  └─────┘  └─────┘  └─────┘  └─────┘  └─────┘           │
- *   └──┴─────────────────────────────────────────────────────────┘
- *
- * Pressing OK on a rail tile features it in the hero AND opens
- * the underlying app.  Focusing a tile (no OK) just previews it
- * in the hero, matching how Google TV swaps the backdrop as you
- * scrub the rail.
+ * OnNow Launcher home (v0.5 restored) — Apple-TV class.
+ * Tiles are fetched from /api/launcher/tiles and editable from the
+ * admin portal at /admin/launcher.  If the API is unreachable the
+ * shipped fallbackTiles array is used so the preview never breaks.
  */
 export default function LauncherHome() {
     useSpatialFocus();
 
-    const [featuredId, setFeaturedId] = useState(featuredTiles[0].id);
+    const [tiles, setTiles] = useState(fallbackTiles);
+    const [featuredId, setFeaturedId] = useState(fallbackTiles[0].id);
     const [updateTile, setUpdateTile] = useState(null);
     const [toasts, setToasts] = useState(initialNotifications);
 
+    // Fetch latest tile config — used by the admin portal to push
+    // background / text changes without a redeploy.
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await fetch(`${API_BASE}/tiles`, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`status ${res.status}`);
+                const data = await res.json();
+                if (cancelled) return;
+                if (Array.isArray(data?.tiles) && data.tiles.length) {
+                    // Resolve relative `/api/launcher/asset/...` URLs
+                    // to absolute against the backend host so the
+                    // images load both in the preview and on the
+                    // Android wrapper.
+                    const resolved = data.tiles.map((t) => ({
+                        ...t,
+                        bg:
+                            t.bg && t.bg.startsWith('/')
+                                ? `${process.env.REACT_APP_BACKEND_URL}${t.bg}`
+                                : t.bg,
+                    }));
+                    setTiles(resolved);
+                    setFeaturedId(resolved[0].id);
+                }
+            } catch (e) {
+                // eslint-disable-next-line no-console
+                console.warn('[launcher] tile fetch failed, using fallback', e);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
     const featured = useMemo(
-        () =>
-            featuredTiles.find((t) => t.id === featuredId) ||
-            featuredTiles[0],
-        [featuredId]
+        () => tiles.find((t) => t.id === featuredId) || tiles[0],
+        [tiles, featuredId]
     );
 
-    // Drive hero from focus: when the user moves through the rail,
-    // the hero swaps to that tile's backdrop & meta — light-weight,
-    // mirrors how Apple TV does it.  Debounced so brisk D-pad
-    // scrubbing doesn't thrash the layout.
     useEffect(() => {
         const onFocus = (e) => {
             const el = e.target;
             if (!el || !el.matches?.('[data-testid^="launcher-tile-"]')) return;
             const id = el.getAttribute('data-testid').replace('launcher-tile-', '');
-            const t = featuredTiles.find((x) => x.id === id);
+            const t = tiles.find((x) => x.id === id);
             if (t) setFeaturedId(t.id);
         };
         document.addEventListener('focusin', onFocus);
         return () => document.removeEventListener('focusin', onFocus);
-    }, []);
+    }, [tiles]);
 
     const handleActivate = useCallback((tile) => {
         if (!tile) return;
@@ -85,8 +98,6 @@ export default function LauncherHome() {
         setToasts((list) => list.filter((t) => t.id !== id));
     }, []);
 
-    // Fullscreen toggle for desktop preview — hidden when running
-    // inside the native Android wrapper (already fullscreen there).
     const { isFs, toggle: toggleFs } = useFullscreen();
     const showFs = !(Host.isAndroid || Host.isOnNowTV);
 
@@ -94,7 +105,7 @@ export default function LauncherHome() {
         <div className="launcher-shell" data-testid="launcher-home">
             <SideNav active="home" />
 
-            {/* ===== TOP CHROME — clock + fullscreen ===== */}
+            {/* TOP CHROME — clock + fullscreen */}
             <header
                 className="flex items-center l-fade"
                 style={{
@@ -111,9 +122,7 @@ export default function LauncherHome() {
                     <button
                         data-testid="launcher-fullscreen"
                         onClick={toggleFs}
-                        aria-label={
-                            isFs ? 'Exit fullscreen' : 'Enter fullscreen'
-                        }
+                        aria-label={isFs ? 'Exit fullscreen' : 'Enter fullscreen'}
                         className="l-focus-ring"
                         style={{
                             width: 44,
@@ -121,12 +130,10 @@ export default function LauncherHome() {
                             borderRadius: 12,
                             background: 'rgba(11,15,26,0.65)',
                             border: '1px solid rgba(255,255,255,0.14)',
-                            color: 'var(--l-fg-1)',
+                            color: '#FFFFFF',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            backdropFilter: 'blur(8px)',
-                            WebkitBackdropFilter: 'blur(8px)',
                             cursor: 'pointer',
                             marginTop: 6,
                         }}
@@ -140,13 +147,10 @@ export default function LauncherHome() {
                 )}
             </header>
 
-            {/* ===== HERO (full-bleed) ===== */}
             <HeroTile
-                key={featured.id}
+                key={featured?.id}
                 tile={featured}
                 onActivate={handleActivate}
-                /* Hero spans from sidebar to right edge.  Height is
-                   the viewport minus the rail block. */
                 style={{
                     position: 'absolute',
                     top: 0,
@@ -156,7 +160,6 @@ export default function LauncherHome() {
                 }}
             />
 
-            {/* ===== APP RAIL (bottom) ===== */}
             <section
                 style={{
                     position: 'absolute',
@@ -186,7 +189,7 @@ export default function LauncherHome() {
                 </div>
 
                 <div className="l-rail" data-testid="launcher-rail">
-                    {featuredTiles.map((t, i) => (
+                    {tiles.map((t, i) => (
                         <TileCard
                             key={t.id}
                             tile={t}
@@ -199,7 +202,6 @@ export default function LauncherHome() {
                 </div>
             </section>
 
-            {/* ===== OVERLAYS ===== */}
             {toasts.map((n) => (
                 <NotificationToast
                     key={n.id}

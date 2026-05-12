@@ -12,6 +12,7 @@ import Settings from '@/pages/Settings';
 import Actor from '@/pages/Actor';
 import LiveTV from '@/pages/LiveTV';
 import LauncherHome from '@/launcher/LauncherHome';
+import AdminLauncher from '@/launcher/admin/AdminLauncher';
 import { ThemeProvider } from '@/themes/ThemeProvider';
 
 // HashRouter works under file:// (sideloaded APK); BrowserRouter
@@ -54,6 +55,7 @@ function App() {
                         <Route path="/actor/:tmdbId" element={<Actor />} />
                         <Route path="/livetv" element={<LiveTV />} />
                         <Route path="/launcher" element={<LauncherHome />} />
+                        <Route path="/admin/launcher" element={<AdminLauncher />} />
                         <Route path="/title/:type/:id" element={<Detail />} />
                         <Route path="/title/:id" element={<Detail />} />
                         <Route path="/play" element={<Player />} />

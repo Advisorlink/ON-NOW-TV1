@@ -1,3 +1,76 @@
+## 2026-02-12 — OnNow Launcher v0.7 (FUN + accent underline + backend + admin portal)
+
+User wanted v0.4 FUN visuals back AND the v0.6 colourful text lines (accent underline + keyword highlights). PLUS an admin portal to edit every tile's text, cover image and APK.
+
+**Visual layer (combined):**
+- Sidebar back (78 px icon column).
+- Landscape rectangle rail (296 × 184) with diagonal brand-gradient tiles, 14 s shimmer, gold-foil VIP ribbon.
+- Floating pink + electric-blue ambient orbs drift behind the page.
+- Bricolage Grotesque display + Outfit body + JetBrains Mono meta.
+- Hero gets: large white title with **brand-accent drop-shadow + kinetic entrance**, **220 px accent underline** tinted to the focused tile, body text with **keyword highlights** rendered in the accent colour ("Movies", "UNLOCKED", "live channels" etc.).
+
+**Backend (`/app/backend/launcher.py`, wired into `server.py`):**
+- `GET /api/launcher/tiles` — list (auto-seeds the 5 defaults on first hit).
+- `PATCH /api/launcher/tiles/{id}` — update any subset of fields, including `synopsisHighlights: List[str]`.
+- `POST /api/launcher/tiles` — create new tile.
+- `DELETE /api/launcher/tiles/{id}` — remove.
+- `POST /api/launcher/tiles/reset` — wipe & re-seed defaults.
+- `POST /api/launcher/upload` (multipart image, max 12 MB, JPG/PNG/WebP/GIF) — returns `{url}`.
+- `POST /api/launcher/apk?tile_id=&version=` (multipart APK, max 200 MB) — saves the file AND bumps the tile's `latestVersion` to trigger the launcher's "Update available" modal.
+- `GET /api/launcher/asset/{filename}` — serves uploaded assets.
+- `GET /api/launcher/storage` — admin storage stats.
+- Files live in `/app/backend/uploads/launcher/`. MongoDB collection: `launcher_tiles`.
+
+**Admin portal (`/admin/launcher`):**
+- Tile list with thumbnail + id + VIP badge + update-ready hint.
+- Editor: drag-drop cover uploader with live preview, cover URL fallback, title, eyebrow, synopsis, **highlight keywords** (comma-list), CTA, order, brand & CTA accent colours, logo style dropdown, target package, VIP toggle.
+- APK uploader (drag-drop) with version label — flips the tile's "Update available" pill on the launcher.
+- "Reset defaults" + "Add tile" + "Delete tile" + "Open launcher" buttons.
+- **No auth yet** — open at `/admin/launcher`. To be wired in.
+
+**Files added/modified:**
+- ADDED `/app/backend/launcher.py`
+- ADDED `/app/frontend/src/launcher/admin/AdminLauncher.jsx`
+- ADDED `/app/frontend/src/launcher/admin/admin.css`
+- MODIFIED `/app/backend/server.py` (include router)
+- MODIFIED `/app/frontend/src/App.js` (add `/admin/launcher` route)
+- REWRITTEN: `/app/frontend/src/launcher/launcher.css`, `LauncherHome.jsx`, `components/HeroTile.jsx`, `components/TileCard.jsx`, `data/mockTiles.js`
+
+**Verified end-to-end via curl:**
+- Seed → 5 tiles with `synopsisHighlights` arrays.
+- Upload an image → URL returned → PATCH applied → re-fetch shows new bg.
+- APK upload sets `apkUrl` + `latestVersion` correctly.
+
+---
+
+
+## 2026-02-12 — OnNow Launcher v0.6 (reference pixel-match)
+
+User uploaded a NOWTV-style reference (`41iqr60a_d07f5581...`) and asked: "copy it exactly the way I'm showing you" — but keep the big hero title size.
+
+**Major rebuild matching the reference:**
+- **Top bar replaces the left sidebar.** Glass-blur full-width bar with: Wi-Fi icon (cyan), account dot, ON NOW TV wordmark (ON white / NOW white / TV cyan) with a cyan active-tab underline beneath it. Right side: date + `HH : MM PM` clock with the wide-spaced colon from the reference.
+- **Hero now matches** the reference layout exactly: eyebrow + optional VIP gold chip, BIG title (clamp(72px, 6.8vw, 112px)), accent underline beneath the title (240 px wide, glow tinted to the focused tile), body text with **highlighted keywords** in the accent colour ("UNLOCKED", "FREE", "movies", "TV shows" etc.), white "Watch now" pill + "PRESS OK" hint.
+- **Tiles redesigned** as SQUARE flat-illustration blocks with the classic long-shadow effect: diagonal stripe in a complementary tone, dark long-shadow streak running top-left → bottom-right, bold wordmark centred. Yellow VIP coin on premium tiles. 244 × 244 px.
+- **Background**: real photographic backdrop kept on the right ~60 % of the hero, blacked out via a left→right gradient so all body text reads cleanly on top.
+
+**New file:**
+- `/app/frontend/src/launcher/components/TopBar.jsx` — glass top bar with ONNOWTV brand mark and active underline.
+
+**Files rewritten:**
+- `/app/frontend/src/launcher/data/mockTiles.js` (added `synopsisHighlights`, `tileFill`, `tileStripe`, `tileShadow`, reference-matched brand colours and CTAs)
+- `/app/frontend/src/launcher/components/TileCard.jsx` (square long-shadow style + VIP coin)
+- `/app/frontend/src/launcher/components/HeroTile.jsx` (underline accent, keyword highlighting, right-anchored backdrop)
+- `/app/frontend/src/launcher/components/ClockStatusBar.jsx` (`HH : MM PM` style with wide colon)
+- `/app/frontend/src/launcher/LauncherHome.jsx` (TopBar in place of SideNav, taller rail height to fit 244 px square tiles)
+
+**Above the reference:**
+- Hero **dynamically swaps** backdrop + title + accent + CTA copy as the user scrubs the rail.
+- Yellow VIP coin is a real **radial-gold gradient** (not flat).
+
+---
+
+
 ## 2026-02-12 — OnNow Launcher v0.5 (Apple-TV class)
 
 User feedback: v0.4 (fun edition) was the wrong direction. Wanted "proper, really high-end luxury Apple TV product-design feel".
