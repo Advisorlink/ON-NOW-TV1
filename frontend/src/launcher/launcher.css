@@ -1,0 +1,214 @@
+/* ===========================================================
+ * OnNow Launcher — visual layer
+ *
+ * Scoped to .launcher-shell so it never bleeds into ON NOW TV V2.
+ * Colours and tokens follow /app/design_guidelines.json
+ *   theme:      Royal Indigo + Ember
+ *   bg base:    #06080F
+ *   surface:    #0C101C
+ *   accent:     #FF9E3D
+ *   focus ring: #FF9E3D
+ * =========================================================== */
+
+.launcher-shell {
+    --l-bg-0: #06080F;
+    --l-bg-1: #0C101C;
+    --l-bg-2: #141B2C;
+    --l-fg-0: #F8FAFC;
+    --l-fg-1: #C7CFDB;
+    --l-fg-2: #8A93A4;
+    --l-fg-3: #5A6378;
+    --l-ember: #FF9E3D;
+    --l-ember-deep: #D17A22;
+    --l-ember-soft: rgba(255, 158, 61, 0.16);
+    --l-border: rgba(255, 255, 255, 0.07);
+    --l-border-strong: rgba(255, 255, 255, 0.18);
+
+    background: var(--l-bg-0);
+    color: var(--l-fg-0);
+    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    min-height: 100dvh;
+    width: 100vw;
+    overflow: hidden;
+    position: relative;
+}
+
+/* Subtle texture / vignette behind everything to lift the flat
+   background into a "premium dark room" feel.  No blur — cheap. */
+.launcher-shell::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 20% 0%, rgba(255, 158, 61, 0.08) 0%, transparent 55%),
+        radial-gradient(circle at 85% 100%, rgba(93, 200, 255, 0.05) 0%, transparent 50%);
+    z-index: 0;
+}
+
+.launcher-shell > * {
+    position: relative;
+    z-index: 1;
+}
+
+/* ---- typography ---- */
+.l-display {
+    font-family: 'Vesper Display', 'Tenor Sans', serif;
+    font-weight: 400;
+    letter-spacing: -0.025em;
+    line-height: 1.02;
+}
+.l-eyebrow {
+    font-family: 'Vesper Mono', 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: var(--l-fg-2);
+}
+.l-meta {
+    font-family: 'Vesper Mono', 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    color: var(--l-fg-2);
+}
+
+/* ---- tile base ---- */
+.l-tile {
+    position: relative;
+    overflow: hidden;
+    border-radius: 22px;
+    background: var(--l-bg-1);
+    border: 1px solid var(--l-border);
+    transition: transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        border-color 120ms linear,
+        box-shadow 200ms ease-out;
+    outline: none;
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    display: block;
+}
+
+.l-tile[data-focused='true'],
+.l-tile:focus-visible {
+    transform: scale(1.035);
+    border-color: var(--l-ember);
+    box-shadow:
+        0 18px 60px -22px rgba(0, 0, 0, 0.85),
+        0 0 0 1px var(--l-ember) inset,
+        0 0 38px -10px rgba(255, 158, 61, 0.55);
+    z-index: 5;
+}
+
+/* Hero tile gets a slightly more dramatic lift so the focus is
+   unmistakable across a 3-metre room.  Still cheap — no blur. */
+.l-tile.l-tile-hero[data-focused='true'],
+.l-tile.l-tile-hero:focus-visible {
+    transform: scale(1.018);
+    box-shadow:
+        0 28px 90px -30px rgba(0, 0, 0, 0.9),
+        0 0 0 2px var(--l-ember) inset,
+        0 0 50px -8px rgba(255, 158, 61, 0.55);
+}
+
+/* The art layer — full bleed background image */
+.l-tile-art {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    transform: scale(1.02);
+    transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        filter 400ms ease-out;
+    filter: saturate(0.92) brightness(0.85);
+}
+.l-tile[data-focused='true'] .l-tile-art,
+.l-tile:focus-visible .l-tile-art {
+    transform: scale(1.06);
+    filter: saturate(1.05) brightness(1);
+}
+
+/* Gradient overlay so text stays readable */
+.l-tile-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(180deg, rgba(6, 8, 15, 0) 38%, rgba(6, 8, 15, 0.72) 78%, rgba(6, 8, 15, 0.94) 100%),
+        linear-gradient(90deg, rgba(6, 8, 15, 0.55) 0%, rgba(6, 8, 15, 0) 55%);
+}
+
+/* Subtle inner highlight along the top edge — premium chrome */
+.l-tile::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 22%);
+    mix-blend-mode: screen;
+}
+
+/* ---- entrance stagger ---- */
+@keyframes l-rise {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+.l-rise {
+    animation: l-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* ---- focus ring (used by NON-tile elements: promo CTA, modal btns) ---- */
+.l-focus-ring {
+    transition: transform 160ms ease-out, border-color 100ms linear,
+        background-color 140ms ease-out, color 140ms ease-out;
+    outline: none;
+}
+.l-focus-ring[data-focused='true'],
+.l-focus-ring:focus-visible {
+    transform: scale(1.06);
+    border-color: var(--l-ember) !important;
+    box-shadow: 0 0 0 1px var(--l-ember) inset,
+        0 0 22px -6px rgba(255, 158, 61, 0.45);
+}
+
+/* ---- pulse on the live clock dot ---- */
+@keyframes l-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+.l-pulse {
+    animation: l-pulse 1800ms ease-in-out infinite;
+}
+
+/* ---- notification toast slide-in ---- */
+@keyframes l-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(20px) translateX(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) translateX(0);
+    }
+}
+.l-toast {
+    animation: l-toast-in 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* ---- modal fade ---- */
+@keyframes l-modal-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes l-modal-scale {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+}
+.l-modal-bg { animation: l-modal-fade 200ms ease-out both; }
+.l-modal-card { animation: l-modal-scale 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
