@@ -488,3 +488,24 @@ export async function getStreamUrl(creds, streamId, ext = 'm3u8') {
         creds.username
     )}/${encodeURIComponent(creds.password)}/${streamId}.${ext}`;
 }
+
+// -------- TMDB backdrop lookup for hero fan-art ----------
+const _backdropCache = new Map();
+
+export async function getProgramBackdrop(title) {
+    const t = (title || '').trim();
+    if (!t) return null;
+    if (_backdropCache.has(t)) return _backdropCache.get(t);
+    try {
+        const r = await axios.get(`${API}/backdrop`, {
+            params: { q: t },
+            timeout: 8000,
+        });
+        const url = r.data?.backdrop || null;
+        _backdropCache.set(t, url);
+        return url;
+    } catch {
+        _backdropCache.set(t, null);
+        return null;
+    }
+}

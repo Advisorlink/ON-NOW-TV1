@@ -7,6 +7,8 @@ import {
     Tv as TvIcon,
     Heart,
     Play,
+    Search as SearchIcon,
+    X as XIcon,
 } from 'lucide-react';
 import {
     getCreds,
@@ -21,6 +23,7 @@ import {
     toggleFavorite,
     clearEpgCache,
     getFullEpg,
+    getProgramBackdrop,
 } from '@/lib/livetv';
 import Host from '@/lib/host';
 import useSpatialFocus from '@/hooks/useSpatialFocus';
@@ -59,6 +62,7 @@ export default function LiveTVGuide({ onSignOut }) {
     const [epgByCh, setEpgByCh] = useState({}); // stream_id → [decoded short epg]
     const [refreshing, setRefreshing] = useState(false);
     const [favs, setFavs] = useState(getFavorites());
+    const [searchQ, setSearchQ] = useState('');
     // The channel that is CURRENTLY PLAYING in the hero preview.
     // Stays null until the user explicitly clicks a channel — that
     // way scrolling through 100 channels never spawns 100 live HLS
@@ -408,6 +412,37 @@ export default function LiveTVGuide({ onSignOut }) {
         return list.find((e) => e.start > now) || null;
     }, [epgByCh, focusedChannel?.stream_id]);
 
+    // Filtered channels (search is local-only, applies within the
+    // currently-active category — search across ALL categories would
+    // be too costly without an index).
+    const visibleChannels = useMemo(() => {
+        const q = searchQ.trim().toLowerCase();
+        if (!q) return channels;
+        return channels.filter((c) =>
+            (c.name || '').toLowerCase().includes(q)
+        );
+    }, [channels, searchQ]);
+
+    // Fan-art backdrop for the hero — TMDB lookup based on the
+    // currently-airing program title.  Debounced so flipping
+    // through channels doesn't spam TMDB.
+    const [backdropUrl, setBackdropUrl] = useState(null);
+    useEffect(() => {
+        if (!currentEpg?.title) {
+            setBackdropUrl(null);
+            return undefined;
+        }
+        let cancel = false;
+        const t = setTimeout(async () => {
+            const url = await getProgramBackdrop(currentEpg.title);
+            if (!cancel) setBackdropUrl(url);
+        }, 350);
+        return () => {
+            cancel = true;
+            clearTimeout(t);
+        };
+    }, [currentEpg?.title]);
+
     return (
         <div
             data-testid="livetv-guide"
@@ -424,6 +459,7 @@ export default function LiveTVGuide({ onSignOut }) {
                 previewUrl={previewUrl}
                 currentEpg={currentEpg}
                 nextEpg={nextEpg}
+                backdropUrl={backdropUrl}
                 refreshing={refreshing}
                 onRefresh={refresh}
                 onSignOut={signOut}
@@ -546,15 +582,26 @@ export default function LiveTVGuide({ onSignOut }) {
                         </div>
                     )}
 
+                    <SearchBar
+                        value={searchQ}
+                        onChange={setSearchQ}
+                        resultCount={visibleChannels.length}
+                        totalCount={channels.length}
+                    />
+
                     {loadingChs ? (
                         <RailLoading label="Loading channels…" />
-                    ) : channels.length === 0 ? (
-                        <EmptyState
-                            favorites={activeCat === VIRTUAL_FAVORITES_ID}
-                        />
+                    ) : visibleChannels.length === 0 ? (
+                        searchQ ? (
+                            <NoSearchResults query={searchQ} />
+                        ) : (
+                            <EmptyState
+                                favorites={activeCat === VIRTUAL_FAVORITES_ID}
+                            />
+                        )
                     ) : (
                         <div className="flex flex-col gap-1.5">
-                            {channels.map((ch, i) => (
+                            {visibleChannels.map((ch, i) => (
                                 <ChannelRow
                                     key={ch.stream_id}
                                     channel={ch}
@@ -594,6 +641,7 @@ function Hero({
     previewUrl,
     currentEpg,
     nextEpg,
+    backdropUrl,
     refreshing,
     onRefresh,
     onSignOut,
@@ -647,33 +695,62 @@ function Hero({
                     />
                 ) : (
                     <div
-                        className="w-full h-full flex items-center justify-center"
+                        className="w-full h-full relative overflow-hidden"
                         style={{
                             background:
                                 'radial-gradient(circle at 30% 40%, rgba(93,200,255,0.10) 0%, rgba(6,8,15,0) 60%), #000',
                         }}
                     >
-                        {channel?.stream_icon ? (
+                        {/* TMDB fan-art for the currently-airing
+                            program — fades in once available and
+                            sits BEHIND the centred channel logo */}
+                        {backdropUrl && (
                             <img
-                                src={channel.stream_icon}
+                                key={backdropUrl}
+                                src={backdropUrl}
                                 alt=""
                                 onError={(e) =>
                                     (e.currentTarget.style.display = 'none')
                                 }
+                                className="absolute inset-0 w-full h-full object-cover"
                                 style={{
-                                    maxWidth: 180,
-                                    maxHeight: 120,
-                                    objectFit: 'contain',
-                                    opacity: 0.35,
-                                    filter: 'drop-shadow(0 6px 30px rgba(93,200,255,0.4))',
+                                    opacity: 0.45,
+                                    filter: 'saturate(1.05)',
+                                    animation:
+                                        'livetv-bd-fade 600ms ease-out both',
                                 }}
                             />
+                        )}
+                        {/* Centred channel logo on top */}
+                        {channel?.stream_icon ? (
+                            <div className="absolute inset-0 flex items-center justify-center">
+                                <img
+                                    src={channel.stream_icon}
+                                    alt=""
+                                    onError={(e) =>
+                                        (e.currentTarget.style.display =
+                                            'none')
+                                    }
+                                    style={{
+                                        maxWidth: 200,
+                                        maxHeight: 140,
+                                        objectFit: 'contain',
+                                        opacity: backdropUrl ? 0.85 : 0.5,
+                                        filter:
+                                            'drop-shadow(0 8px 36px rgba(0,0,0,0.65)) drop-shadow(0 0 24px rgba(93,200,255,0.35))',
+                                    }}
+                                />
+                            </div>
                         ) : (
-                            <TvIcon
-                                size={48}
-                                strokeWidth={1.4}
-                                color="rgba(255,255,255,0.16)"
-                            />
+                            !backdropUrl && (
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                    <TvIcon
+                                        size={48}
+                                        strokeWidth={1.4}
+                                        color="rgba(255,255,255,0.16)"
+                                    />
+                                </div>
+                            )
                         )}
                     </div>
                 )}
@@ -1185,7 +1262,6 @@ function RailLoading({ label = 'Loading…' }) {
         </div>
     );
 }
-
 function EmptyState({ favorites }) {
     return (
         <div
@@ -1217,6 +1293,132 @@ function EmptyState({ favorites }) {
                 {favorites
                     ? 'No favourites yet — press ★ on a channel to add'
                     : 'No channels in this category'}
+            </div>
+        </div>
+    );
+}
+
+function SearchBar({ value, onChange, resultCount, totalCount }) {
+    const inputRef = useRef(null);
+    const hasQuery = value && value.trim().length > 0;
+    return (
+        <div
+            data-testid="livetv-search"
+            className="rounded-xl mb-3 relative flex items-center"
+            style={{
+                background: 'rgba(13,18,28,0.7)',
+                border: '1px solid rgba(255,255,255,0.08)',
+                padding: '6px 10px 6px 14px',
+                height: 44,
+            }}
+        >
+            <SearchIcon
+                size={16}
+                strokeWidth={1.7}
+                color={hasQuery ? 'var(--vesper-blue-bright)' : 'var(--vesper-text-3)'}
+                className="shrink-0"
+            />
+            <input
+                ref={inputRef}
+                data-testid="livetv-search-input"
+                data-focusable="true"
+                data-focus-style="quiet"
+                tabIndex={0}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                onKeyDown={(e) => {
+                    // Down arrow leaves the input and lets spatial nav
+                    // drop into the channel list.
+                    if (e.key === 'ArrowDown' || e.key === 'Escape') {
+                        e.currentTarget.blur();
+                    }
+                }}
+                placeholder="Search channels in this category…"
+                className="flex-1 bg-transparent outline-none px-3"
+                style={{
+                    fontSize: 13,
+                    color: 'var(--vesper-text)',
+                    letterSpacing: 'normal',
+                }}
+            />
+            {hasQuery ? (
+                <button
+                    data-testid="livetv-search-clear"
+                    data-focusable="true"
+                    data-focus-style="quiet"
+                    tabIndex={0}
+                    onClick={() => {
+                        onChange('');
+                        inputRef.current?.focus();
+                    }}
+                    className="flex items-center gap-1.5 rounded-full px-2 py-1 shrink-0"
+                    style={{
+                        background: 'rgba(255,255,255,0.06)',
+                        color: 'var(--vesper-text-2)',
+                        fontSize: 11,
+                    }}
+                    title="Clear search"
+                >
+                    <span
+                        className="vesper-mono"
+                        style={{
+                            letterSpacing: '0.16em',
+                            textTransform: 'uppercase',
+                        }}
+                    >
+                        {resultCount}/{totalCount}
+                    </span>
+                    <XIcon size={12} />
+                </button>
+            ) : (
+                totalCount > 0 && (
+                    <span
+                        className="vesper-mono px-2 shrink-0"
+                        style={{
+                            fontSize: 11,
+                            letterSpacing: '0.16em',
+                            textTransform: 'uppercase',
+                            color: 'var(--vesper-text-3)',
+                        }}
+                    >
+                        {totalCount} channels
+                    </span>
+                )
+            )}
+        </div>
+    );
+}
+
+function NoSearchResults({ query }) {
+    return (
+        <div
+            data-testid="livetv-no-results"
+            className="flex flex-col items-center justify-center text-center mt-12 px-6"
+            style={{ color: 'var(--vesper-text-3)' }}
+        >
+            <SearchIcon
+                size={32}
+                strokeWidth={1.4}
+                color="rgba(255,255,255,0.18)"
+            />
+            <div
+                className="vesper-mono mt-3"
+                style={{
+                    fontSize: 11,
+                    letterSpacing: '0.22em',
+                    textTransform: 'uppercase',
+                }}
+            >
+                No channels match
+            </div>
+            <div
+                className="mt-1"
+                style={{
+                    fontSize: 13,
+                    color: 'var(--vesper-text-2)',
+                }}
+            >
+                &ldquo;{query}&rdquo;
             </div>
         </div>
     );

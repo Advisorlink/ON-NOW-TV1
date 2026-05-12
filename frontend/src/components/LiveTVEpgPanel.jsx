@@ -18,14 +18,15 @@ import {
  */
 export default function LiveTVEpgPanel({ channel }) {
     const [items, setItems] = useState(null);
+    const [showingChannelId, setShowingChannelId] = useState(null);
     const [reminders, setReminders] = useState(() => getReminders());
     const listRef = useRef(null);
 
     useEffect(() => {
         let cancel = false;
-        setItems(null);
         if (!channel?.stream_id) {
             setItems([]);
+            setShowingChannelId(null);
             return undefined;
         }
         const creds = getCreds();
@@ -33,20 +34,33 @@ export default function LiveTVEpgPanel({ channel }) {
             setItems([]);
             return undefined;
         }
-        (async () => {
+        // DEBOUNCE — as the user arrows through channels we don't
+        // want to fire a full-EPG fetch (and a giant DOM re-render)
+        // on every row.  Wait until they dwell for 280 ms.
+        // STALE-WHILE-REVALIDATE — we KEEP the previous channel's
+        // EPG visible while the new one loads, so the rail never
+        // flashes empty/loading mid-scroll.  Only the very first
+        // load shows the spinner.
+        const t = setTimeout(async () => {
             try {
                 const raw = await getFullEpg(creds, channel.stream_id);
+                if (cancel) return;
                 const decoded = (raw || [])
                     .map(decodeEpg)
                     .filter(Boolean)
                     .sort((a, b) => a.start - b.start);
-                if (!cancel) setItems(decoded);
+                setItems(decoded);
+                setShowingChannelId(channel.stream_id);
             } catch {
-                if (!cancel) setItems([]);
+                if (!cancel) {
+                    setItems([]);
+                    setShowingChannelId(channel.stream_id);
+                }
             }
-        })();
+        }, 280);
         return () => {
             cancel = true;
+            clearTimeout(t);
         };
     }, [channel?.stream_id]);
 

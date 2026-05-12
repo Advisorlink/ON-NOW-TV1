@@ -1077,6 +1077,59 @@ async def livetv_full_epg(
 
 
 
+    if isinstance(data, dict):
+        return {"direct": False, "epg": data.get("epg_listings") or []}
+    return {"direct": True, "epg": []}
+
+
+@api.get("/livetv/backdrop")
+async def livetv_backdrop(q: str):
+    """Look up a TMDB backdrop for the given program title.
+
+    Used by the Live TV hero to fade in cinematic fan-art behind
+    the channel logo.  Tries movie + TV in parallel, picks the one
+    with the higher popularity score that has a backdrop.  Returns
+    {"backdrop": null} (rather than 404) so the client can silently
+    fall back to the channel logo.
+    """
+    title = (q or "").strip()
+    if not title:
+        return {"backdrop": None}
+    cache_key = f"livetv_bd:{title.lower()}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return cached
+    try:
+        movie, tv = await asyncio.gather(
+            _tmdb_get("/search/movie", {"query": title}),
+            _tmdb_get("/search/tv", {"query": title}),
+            return_exceptions=True,
+        )
+    except Exception:
+        movie, tv = None, None
+    best = None
+    for src, is_tv in (
+        (movie if isinstance(movie, dict) else None, False),
+        (tv if isinstance(tv, dict) else None, True),
+    ):
+        if not src:
+            continue
+        for item in (src.get("results") or [])[:3]:
+            if not item.get("backdrop_path"):
+                continue
+            score = item.get("popularity") or 0
+            if best is None or score > best["score"]:
+                best = {
+                    "score": score,
+                    "backdrop": f"{TMDB_IMG}/original{item['backdrop_path']}",
+                }
+    payload = {"backdrop": best["backdrop"] if best else None}
+    # Cache positive AND negative hits (8 h) — most program titles
+    # repeat across days so we don't want to keep re-asking TMDB.
+    await cache.set(cache_key, payload, 8 * 3600)
+    return payload
+
+
 # ----- App wiring ----------------------------------------------------------
 app.include_router(api)
 
