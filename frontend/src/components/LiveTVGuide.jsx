@@ -458,10 +458,30 @@ export default function LiveTVGuide({ onSignOut }) {
     const playChannelRef = useRef(playChannel);
     playChannelRef.current = playChannel;
     const onChannelFocus = useCallback((ch) => setFocusedChannel(ch), []);
-    const onChannelClick = useCallback(
-        (ch) => playChannelRef.current(ch),
-        []
-    );
+    const onChannelClick = useCallback((ch) => {
+        setFocusedChannel(ch);
+        playChannelRef.current(ch);
+    }, []);
+
+    // "Committed" channel — debounced 280 ms behind focusedChannel.
+    // Everything EXPENSIVE (hero re-render, TMDB backdrop fetch,
+    // full-EPG side-panel fetch & render) reads from this state
+    // instead of focusedChannel.  Fast scrolling through 30 channels
+    // produces 30 cheap state updates for the row tint, but only
+    // ONE expensive commit at the end.  This is the single biggest
+    // win for HK1 scroll perf.
+    const [committedChannel, setCommittedChannel] = useState(null);
+    useEffect(() => {
+        if (!focusedChannel) {
+            setCommittedChannel(null);
+            return undefined;
+        }
+        const t = setTimeout(
+            () => setCommittedChannel(focusedChannel),
+            280
+        );
+        return () => clearTimeout(t);
+    }, [focusedChannel?.stream_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const toggleFav = (ch) => {
         const next = toggleFavorite(ch);
@@ -495,24 +515,24 @@ export default function LiveTVGuide({ onSignOut }) {
     };
 
     const currentEpg = useMemo(() => {
-        const list = focusedChannel?.stream_id
-            ? epgByCh[focusedChannel.stream_id]
+        const list = committedChannel?.stream_id
+            ? epgByCh[committedChannel.stream_id]
             : null;
         if (!list?.length) return null;
         const now = Date.now();
         return (
             list.find((e) => e.start <= now && e.end >= now) || list[0] || null
         );
-    }, [epgByCh, focusedChannel?.stream_id]);
+    }, [epgByCh, committedChannel?.stream_id]);
 
     const nextEpg = useMemo(() => {
-        const list = focusedChannel?.stream_id
-            ? epgByCh[focusedChannel.stream_id]
+        const list = committedChannel?.stream_id
+            ? epgByCh[committedChannel.stream_id]
             : null;
         if (!list?.length) return null;
         const now = Date.now();
         return list.find((e) => e.start > now) || null;
-    }, [epgByCh, focusedChannel?.stream_id]);
+    }, [epgByCh, committedChannel?.stream_id]);
 
     // Filtered channels.
     //   • With no search query → just the currently-active category
@@ -614,7 +634,7 @@ export default function LiveTVGuide({ onSignOut }) {
         >
             {/* ===== CINEMATIC HERO (full-width, video bleeds into gradient) ===== */}
             <Hero
-                channel={focusedChannel}
+                channel={committedChannel}
                 playingChannel={playingChannel}
                 previewUrl={previewUrl}
                 currentEpg={currentEpg}
@@ -783,7 +803,7 @@ export default function LiveTVGuide({ onSignOut }) {
 
                 {/* EPG side panel — full day for focused channel */}
                 <div ref={epgRef} className="h-full overflow-hidden">
-                    <LiveTVEpgPanel channel={focusedChannel} />
+                    <LiveTVEpgPanel channel={committedChannel} />
                 </div>
             </div>
         </div>

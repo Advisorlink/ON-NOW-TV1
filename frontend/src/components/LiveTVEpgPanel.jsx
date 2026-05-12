@@ -34,14 +34,12 @@ export default function LiveTVEpgPanel({ channel }) {
             setItems([]);
             return undefined;
         }
-        // DEBOUNCE — as the user arrows through channels we don't
-        // want to fire a full-EPG fetch (and a giant DOM re-render)
-        // on every row.  Wait until they dwell for 280 ms.
-        // STALE-WHILE-REVALIDATE — we KEEP the previous channel's
-        // EPG visible while the new one loads, so the rail never
-        // flashes empty/loading mid-scroll.  Only the very first
-        // load shows the spinner.
-        const t = setTimeout(async () => {
+        // Channel prop is ALREADY debounced upstream (via the parent's
+        // `committedChannel` state) — no need to debounce again here.
+        // Stale-while-revalidate: keep the previous channel's full
+        // schedule visible while the new one loads, so the rail never
+        // flashes empty mid-scroll.
+        (async () => {
             try {
                 const raw = await getFullEpg(creds, channel.stream_id);
                 if (cancel) return;
@@ -57,10 +55,9 @@ export default function LiveTVEpgPanel({ channel }) {
                     setShowingChannelId(channel.stream_id);
                 }
             }
-        }, 280);
+        })();
         return () => {
             cancel = true;
-            clearTimeout(t);
         };
     }, [channel?.stream_id]);
 
@@ -117,6 +114,14 @@ export default function LiveTVEpgPanel({ channel }) {
         if (d.toDateString() === tomorrow.toDateString()) return 'Tomorrow';
         return d.toLocaleDateString([], { weekday: 'long' });
     };
+
+    // Pre-compute reminder Set ONCE per render so EpgRow doesn't
+    // hit localStorage 60+ times per render.
+    const reminderIds = useMemo(() => {
+        const s = new Set();
+        for (const r of reminders) s.add(r.id);
+        return s;
+    }, [reminders]);
 
     const grouped = useMemo(() => {
         if (!items) return null;
