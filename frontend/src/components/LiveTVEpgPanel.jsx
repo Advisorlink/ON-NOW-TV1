@@ -72,16 +72,31 @@ export default function LiveTVEpgPanel({ channel }) {
         return items.findIndex((e) => e.start > now);
     }, [items]);
 
+    // First FUTURE program index — used as the entry-point row when
+    // the user crosses into the EPG panel from the channel column.
+    // Pressing OK there immediately sets a reminder (vs the NOW row
+    // which can't be acted upon and would feel broken).
+    const firstFutureIndex = useMemo(() => {
+        if (!items || items.length === 0) return -1;
+        const now = Date.now();
+        return items.findIndex((e) => e.start > now);
+    }, [items]);
+
     useEffect(() => {
-        if (!listRef.current || nowIndex < 0) return;
+        if (!listRef.current) return;
+        // Prefer scrolling to the FIRST FUTURE row (the actionable
+        // landing target).  If none, fall back to NOW.
+        const targetIdx =
+            firstFutureIndex >= 0 ? firstFutureIndex : nowIndex;
+        if (targetIdx < 0) return;
         const scroller = listRef.current;
-        const row = scroller.querySelector(`[data-epg-row="${nowIndex}"]`);
+        const row = scroller.querySelector(`[data-epg-row="${targetIdx}"]`);
         if (row) {
             const scrollerRect = scroller.getBoundingClientRect();
             const rowRect = row.getBoundingClientRect();
             scroller.scrollTop += rowRect.top - scrollerRect.top - 12;
         }
-    }, [nowIndex, items]);
+    }, [nowIndex, firstFutureIndex, items]);
 
     const fmtTime = (ms) => {
         if (!ms) return '';
@@ -235,6 +250,7 @@ export default function LiveTVEpgPanel({ channel }) {
                                 index={g.idx}
                                 item={g.item}
                                 nowIndex={nowIndex}
+                                firstFutureIndex={firstFutureIndex}
                                 fmtTime={fmtTime}
                                 onSelect={() => handleRowClick(g.item)}
                                 reminderSet={
@@ -259,6 +275,7 @@ function EpgRow({
     item,
     index,
     nowIndex,
+    firstFutureIndex,
     fmtTime,
     onSelect,
     reminderSet,
@@ -266,6 +283,7 @@ function EpgRow({
     const isNow = index === nowIndex;
     const isPast = item.end < Date.now() && !isNow;
     const isFuture = item.start > Date.now();
+    const isFirstFuture = index === firstFutureIndex;
     const pct = isNow
         ? Math.min(
               100,
@@ -275,7 +293,11 @@ function EpgRow({
     return (
         <button
             data-epg-row={index}
-            data-testid={`epg-row-${index}`}
+            data-testid={
+                isFirstFuture
+                    ? 'epg-row-future-first'
+                    : `epg-row-${index}`
+            }
             data-focusable="true"
             data-focus-style="pill"
             tabIndex={0}

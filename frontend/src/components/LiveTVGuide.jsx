@@ -145,14 +145,21 @@ export default function LiveTVGuide({ onSignOut }) {
                         first.setAttribute('data-focused', 'true');
                     }
                 } else if (inChannels) {
-                    const firstEpg = epgEl.querySelector(
-                        '[data-focusable="true"]:not([disabled])'
-                    );
-                    if (firstEpg) {
+                    // Land on the first FUTURE program (the one users
+                    // can actually set reminders on) — not the NOW
+                    // row which can't be acted upon.
+                    const target =
+                        epgEl.querySelector(
+                            '[data-testid="epg-row-future-first"]'
+                        ) ||
+                        epgEl.querySelector(
+                            '[data-focusable="true"]:not([disabled])'
+                        );
+                    if (target) {
                         e.preventDefault();
                         e.stopPropagation();
-                        firstEpg.focus({ preventScroll: true });
-                        firstEpg.setAttribute('data-focused', 'true');
+                        target.focus({ preventScroll: true });
+                        target.setAttribute('data-focused', 'true');
                     }
                 }
                 return;
