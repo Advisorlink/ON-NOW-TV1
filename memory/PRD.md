@@ -1,3 +1,19 @@
+## 2026-02-12 — Home shelves "stuck at Popular Movies" on TV box fixed
+
+**Bug reported:** On the HK1 Android box, scrolling down the home screen stopped at "Browse by Network" + first shelf ("Popular Movies"). All shelves below were unreachable. Worked fine in a desktop browser.
+
+**Root cause:** Each shelf after the first was wrapped in `<Lazy>`, which mounts children only when its placeholder enters the viewport via `IntersectionObserver`. On a TV box with only a D-pad, focus can't move into an empty placeholder (no focusable children), so the scroll container never advances, so the IO never fires, so the next shelf never mounts → chicken-and-egg deadlock. On desktop, mouse-wheel scroll bypasses this.
+
+**Fix (`/app/frontend/src/components/Lazy.jsx` + `/app/frontend/src/pages/Home.jsx`):**
+- Added a `revealAfter` prop to `Lazy` that guarantees a mount via `setTimeout` even if the IO never triggers. IO is now just a fast-path for users who do scroll.
+- Home now mounts the first **2** shelves eagerly (was 1) and staggers the rest at 300 ms intervals from 600 ms baseline, with an 8 s ceiling — so the entire home is reachable within ~8 s on the weakest TV box, without flooding the WebView with simultaneous mounts.
+- Raised IntersectionObserver `rootMargin` from `600px` → `1200px` so partial scrolls preempt the timer.
+
+**Verified:** Programmatic scroll to bottom now reveals all 5 active shelves (Networks, Popular Movies, Popular Series, Year-Movies, Year-Series) with full poster content; `scrollHeight=2052` vs `clientHeight=454`.
+
+---
+
+
 ## 2026-02-11 — Live TV (Xtream Codes) shipped
 
 **What landed:**

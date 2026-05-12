@@ -105,7 +105,21 @@ export default function Home() {
                         <NetworksShelf />
                         {addons.length === 0 && <EmptyAddonsBanner />}
                         {shelves.map((shelf, i) => (
-                            <Lazy key={shelf.id} minHeight={340} eager={i < 1}>
+                            <Lazy
+                                key={shelf.id}
+                                minHeight={340}
+                                eager={i < 2}
+                                /* Stagger reveals so the TV box isn't
+                                   asked to mount 20 shelves at once.
+                                   shelf #2 lands ~600 ms after mount,
+                                   #3 at ~900 ms, etc.  Hard ceiling
+                                   of 8 s so the very last shelf is
+                                   always reachable. */
+                                revealAfter={Math.min(
+                                    600 + (i - 2) * 300,
+                                    8000
+                                )}
+                            >
                                 <Shelf shelf={shelf} />
                             </Lazy>
                         ))}
