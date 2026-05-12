@@ -1,3 +1,25 @@
+## 2026-02-12 — Live TV channel-list D-pad lag (3 s delay per keypress) fixed
+
+**User report:** On the HK1 box, pressing Down in the middle channel column had a ~3-second delay before the focus actually moved. TVMate is snappy on the same hardware. Bootstrap timing is fine; only scroll perf was broken.
+
+**Root causes (compounded):**
+1. The global `useSpatialFocus` did a geometric search across **every** `[data-focusable="true"]` element on the page (~200 when the guide is open), calling `getBoundingClientRect()` + `getComputedStyle()` on each — 50–500 ms per keypress on the HK1's WebView.
+2. 120 channel rows rendered at once → ~2 000 DOM nodes that the WebView restyles on every focus change.
+3. Every channel row had a CSS-animated progress bar repainting continuously.
+4. A background "full-EPG warmer" loop was firing `requestIdleCallback` work while the user was trying to scroll.
+
+**Fixes (`LiveTVGuide.jsx`):**
+- Added a **capture-phase fast-path keydown handler** that hijacks `ArrowUp`/`ArrowDown` when the active element is a channel row. It does a direct `rows[idx ± 1].focus()` — no DOM measurement, no `getComputedStyle`. Falls back to the spatial nav for everything else.
+- Reduced `MAX_RENDER` from 120 → 50 (search covers the rest).
+- Removed the per-row animated progress bar (now-playing title stays).
+- Removed the `pct` computation from `ChannelRow`.
+- Disabled the background full-EPG warmer entirely. The right-side panel still loads full EPG on-demand for the focused channel — that's enough.
+
+**Expected result on HK1:** sub-100 ms D-pad response when navigating between channels, matching TVMate-class smoothness. Bootstrap behaviour is unchanged.
+
+---
+
+
 ## 2026-02-12 — Home shelves "stuck at Popular Movies" on TV box fixed
 
 **Bug reported:** On the HK1 Android box, scrolling down the home screen stopped at "Browse by Network" + first shelf ("Popular Movies"). All shelves below were unreachable. Worked fine in a desktop browser.

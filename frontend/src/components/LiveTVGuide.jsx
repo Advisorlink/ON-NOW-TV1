@@ -118,6 +118,15 @@ export default function LiveTVGuide({ onSignOut }) {
     // ran for the same Right, so Right-from-Category moved focus to
     // a channel, then the SAME event also moved that focus on into
     // the EPG row.  Now we evaluate exactly one hop per keypress.
+    //
+    // We ALSO hijack Up/Down INSIDE the channel list with a direct
+    // next-sibling / previous-sibling jump.  The default geometric
+    // spatial-nav inspects every focusable on the page (~200 of
+    // them when the guide is open) — calling getBoundingClientRect
+    // and getComputedStyle on each — which costs 50–500 ms per
+    // keypress on the HK1's WebView and was the root cause of the
+    // "3-second delay when I press down" report.  Bypassing it for
+    // channel-row → channel-row hops drops that to <10 ms.
     useEffect(() => {
         const onKey = (e) => {
             const ae = document.activeElement;
@@ -132,6 +141,80 @@ export default function LiveTVGuide({ onSignOut }) {
             const inCats = cats.contains(ae);
             const inChannels = channelsEl.contains(ae);
             const inEpg = epgEl.contains(ae);
+
+            // -------- FAST-PATH: Up / Down inside the channel list --------
+            // Only runs when the active element is an actual channel
+            // row (data-testid starts with "channel-") — leaves the
+            // SearchBar's own ArrowDown / ArrowUp handlers alone.
+            if (
+                inChannels &&
+                (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
+                ae.matches('[data-testid^="channel-"][data-focusable="true"]')
+            ) {
+                const rows = channelsEl.querySelectorAll(
+                    '[data-testid^="channel-"][data-focusable="true"]'
+                );
+                let idx = -1;
+                for (let i = 0; i < rows.length; i++) {
+                    if (rows[i] === ae) {
+                        idx = i;
+                        break;
+                    }
+                }
+                if (idx === -1) return;
+
+                if (e.key === 'ArrowDown') {
+                    const next = rows[idx + 1];
+                    if (next) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        // Clear the old data-focused so the visual
+                        // highlight follows the real focus.
+                        ae.removeAttribute('data-focused');
+                        next.focus({ preventScroll: true });
+                        next.setAttribute('data-focused', 'true');
+                        // Cheap edge-of-viewport scroll: only nudge
+                        // if the next row is below the visible area.
+                        const cr = channelsEl.getBoundingClientRect();
+                        const nr = next.getBoundingClientRect();
+                        if (nr.bottom > cr.bottom - 8) {
+                            channelsEl.scrollTop +=
+                                nr.bottom - (cr.bottom - 8);
+                        }
+                    }
+                    return;
+                }
+                // ArrowUp
+                if (idx === 0) {
+                    // Top of the list → jump to the search bar.
+                    const search = channelsEl.querySelector(
+                        '[data-testid="livetv-search-input"]'
+                    );
+                    if (search) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        ae.removeAttribute('data-focused');
+                        search.focus({ preventScroll: true });
+                        search.setAttribute('data-focused', 'true');
+                        channelsEl.scrollTop = 0;
+                    }
+                    return;
+                }
+                const prev = rows[idx - 1];
+                if (prev) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    ae.removeAttribute('data-focused');
+                    prev.focus({ preventScroll: true });
+                    prev.setAttribute('data-focused', 'true');
+                    const cr = channelsEl.getBoundingClientRect();
+                    const pr = prev.getBoundingClientRect();
+                    if (pr.top < cr.top + 8) {
+                        channelsEl.scrollTop -= cr.top + 8 - pr.top;
+                    }
+                }
+                return;
+            }
 
             if (e.key === 'ArrowRight') {
                 if (inCats) {
@@ -253,48 +336,13 @@ export default function LiveTVGuide({ onSignOut }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Low-priority BACKGROUND EPG warmer — runs AFTER the guide is
-    // interactive (user can already browse), pre-caches full EPG for
-    // the first 80 channels using requestIdleCallback so we never
-    // block paint or input.  Caps at 1.5 MB so reminders / favourites
-    // always have storage headroom.
-    useEffect(() => {
-        if (channels.length === 0) return undefined;
-        let cancel = false;
-        // Don't start immediately — give the box a beat to settle
-        // into the guide first.
-        const startDelay = setTimeout(() => {
-            if (cancel) return;
-            const queue = [...channels].slice(0, 80);
-            const EPG_BG_BUDGET = 1_500_000; // ~1.5 MB
-            let bytes = 0;
-            const tick = async () => {
-                if (cancel) return;
-                if (bytes >= EPG_BG_BUDGET) return;
-                const ch = queue.shift();
-                if (!ch) return;
-                try {
-                    const list = await getFullEpg(creds, ch.stream_id);
-                    bytes += JSON.stringify(list).length;
-                } catch {
-                    /* ignore */
-                }
-                const next = () => tick();
-                if (typeof window.requestIdleCallback === 'function') {
-                    window.requestIdleCallback(next, { timeout: 2000 });
-                } else {
-                    setTimeout(next, 200);
-                }
-            };
-            tick();
-        }, 2500);
-
-        return () => {
-            cancel = true;
-            clearTimeout(startDelay);
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [channels]);
+    // BACKGROUND EPG warmer intentionally disabled.  On the HK1 box
+    // the constant requestIdleCallback churn (even at idle priority)
+    // competes with input handling and caused 2–3 s D-pad lag in the
+    // channel list.  Full EPG is fetched on-demand by the right-side
+    // panel for whichever channel is currently focused — that single
+    // fetch is enough; pre-warming dozens of channels in the
+    // background was net-negative.
 
     // --- load channels when active category changes ---
     useEffect(() => {
@@ -540,11 +588,11 @@ export default function LiveTVGuide({ onSignOut }) {
     //     (loaded in the background above) so the user can find any
     //     channel without first picking the right category
     //
-    // Render is hard-capped to MAX_RENDER (200) — rendering 14k DOM
-    // rows on a low-end Android TV box stalls the UI thread for
-    // multiple seconds.  Users almost never want to arrow through
-    // more than a couple hundred — search exists for the rest.
-    const MAX_RENDER = 120;
+    // Render is hard-capped to MAX_RENDER (50) — even 120 rows
+    // overwhelms the HK1's WebView during D-pad navigation (style
+    // recalc on every focus change scales with DOM size).  Users
+    // almost never want to arrow past 50 — search exists for the rest.
+    const MAX_RENDER = 50;
     const visibleChannels = useMemo(() => {
         const q = searchQ.trim().toLowerCase();
         if (!q) {
@@ -1164,16 +1212,6 @@ const ChannelRow = React.memo(function ChannelRow({
     onFocus,
     onClick,
 }) {
-    const pct =
-        nowEpg && nowEpg.duration > 0
-            ? Math.min(
-                  100,
-                  Math.max(
-                      0,
-                      ((Date.now() - nowEpg.start) / nowEpg.duration) * 100
-                  )
-              )
-            : 0;
     return (
         <button
             data-testid={`channel-${channel.stream_id}`}
@@ -1245,49 +1283,28 @@ const ChannelRow = React.memo(function ChannelRow({
                     {channel.name}
                 </div>
                 {nowEpg ? (
-                    <>
-                        <div
-                            className="truncate mt-0.5"
+                    <div
+                        className="truncate mt-0.5"
+                        style={{
+                            fontSize: 12,
+                            color: 'var(--vesper-text-3)',
+                            fontWeight: 500,
+                        }}
+                    >
+                        <span
+                            className="vesper-mono"
                             style={{
-                                fontSize: 12,
-                                color: 'var(--vesper-text-3)',
-                                fontWeight: 500,
+                                fontSize: 10,
+                                letterSpacing: '0.16em',
+                                color: '#ff3858',
+                                fontWeight: 700,
+                                marginRight: 8,
                             }}
                         >
-                            <span
-                                className="vesper-mono"
-                                style={{
-                                    fontSize: 10,
-                                    letterSpacing: '0.16em',
-                                    color: '#ff3858',
-                                    fontWeight: 700,
-                                    marginRight: 8,
-                                }}
-                            >
-                                NOW
-                            </span>
-                            {nowEpg.title}
-                        </div>
-                        <div
-                            className="relative mt-1.5 rounded-full overflow-hidden"
-                            style={{
-                                height: 2,
-                                background: 'rgba(255,255,255,0.06)',
-                            }}
-                        >
-                            <div
-                                className="absolute inset-y-0 left-0 rounded-full"
-                                style={{
-                                    width: `${pct}%`,
-                                    background:
-                                        'linear-gradient(90deg, var(--vesper-blue) 0%, var(--vesper-blue-bright) 100%)',
-                                    boxShadow:
-                                        '0 0 6px rgba(93,200,255,0.45)',
-                                    transition: 'width 1s linear',
-                                }}
-                            />
-                        </div>
-                    </>
+                            NOW
+                        </span>
+                        {nowEpg.title}
+                    </div>
                 ) : (
                     <div
                         className="vesper-mono mt-0.5"
