@@ -527,7 +527,15 @@ async def subtitles_aggregate(type_: str, item_id: str):
 
 
 # ----- TMDB networks (full library per streaming network) -----------------
-TMDB_BEARER = os.environ.get("TMDB_BEARER_TOKEN", "")
+#
+# TMDB supports two auth styles:
+#   v3 — short hex API key (32 chars), passed as ?api_key=… query param
+#   v4 — long JWT bearer token (starts with eyJ…), passed in Authorization
+#
+# We accept either; the user pastes whatever they grabbed from
+# https://www.themoviedb.org/settings/api and we route it accordingly.
+TMDB_BEARER = os.environ.get("TMDB_BEARER_TOKEN", "").strip()
+TMDB_USE_V3 = bool(TMDB_BEARER) and not TMDB_BEARER.startswith("eyJ")
 TMDB_BASE = "https://api.themoviedb.org/3"
 TMDB_IMG = "https://image.tmdb.org/t/p"
 
@@ -554,16 +562,22 @@ CACHE_TTL_TMDB_IMDB = 7 * 24 * 3600  # 7 days — external_id mappings are stabl
 async def _tmdb_get(path: str, params: Optional[Dict[str, Any]] = None) -> Any:
     if not TMDB_BEARER:
         raise HTTPException(503, "TMDB integration not configured")
-    headers = {
-        "Authorization": f"Bearer {TMDB_BEARER}",
-        "accept": "application/json",
-    }
+    # v3 key → query param; v4 JWT → Authorization header.
+    if TMDB_USE_V3:
+        headers = {"accept": "application/json"}
+        merged_params = {**(params or {}), "api_key": TMDB_BEARER}
+    else:
+        headers = {
+            "Authorization": f"Bearer {TMDB_BEARER}",
+            "accept": "application/json",
+        }
+        merged_params = params or {}
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
         try:
             r = await client.get(
                 f"{TMDB_BASE}{path}",
                 headers=headers,
-                params=params or {},
+                params=merged_params,
             )
             r.raise_for_status()
             return r.json()
