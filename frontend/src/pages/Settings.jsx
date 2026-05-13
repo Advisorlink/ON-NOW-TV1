@@ -149,6 +149,341 @@ export default function Settings() {
                 value={autoplay}
                 onToggle={toggleAutoplay}
             />
+
+            {/* ---- Diagnostics ---- */}
+            <div
+                style={{
+                    fontFamily: 'var(--theme-font-mono, monospace)',
+                    fontSize: 11,
+                    letterSpacing: '0.32em',
+                    textTransform: 'uppercase',
+                    color: 'var(--theme-accent, var(--vesper-blue))',
+                    marginTop: 64,
+                    marginBottom: 8,
+                }}
+            >
+                Settings · Diagnostics
+            </div>
+            <h2
+                style={{
+                    fontFamily: 'var(--theme-font-display, "Geist", sans-serif)',
+                    fontSize: 'clamp(32px, 3.6vw, 56px)',
+                    fontWeight: 700,
+                    letterSpacing: '-0.025em',
+                    lineHeight: 0.95,
+                    marginBottom: 24,
+                }}
+            >
+                Player Bridge
+            </h2>
+            <DiagnosticsButton />
+        </div>
+    );
+}
+
+/**
+ * Renders a button + on-demand modal that probes the Android JS
+ * bridge and shows exactly which playback methods the wrapper APK
+ * has exposed.  We use this to diagnose "the libVLC player is
+ * gone" reports without needing chrome://inspect over USB.
+ */
+function DiagnosticsButton() {
+    const [report, setReport] = React.useState(null);
+
+    const run = () => {
+        const w = window;
+        const sources = ['OnNowTV', 'OnNowLauncher', 'AndroidHost', 'VesperTV'];
+        const found = {};
+        for (const name of sources) {
+            const obj = w[name];
+            if (!obj) {
+                found[name] = '(not present)';
+                continue;
+            }
+            const methods = {};
+            for (const k of [
+                'isAndroidHost',
+                'deviceClass',
+                'playInternalRich',
+                'playInternal',
+                'playExternal',
+                'playVideo',
+                'launchApp',
+            ]) {
+                methods[k] = typeof obj[k];
+            }
+            found[name] = methods;
+        }
+        setReport({
+            ua: navigator.userAgent,
+            bridges: found,
+            now: new Date().toISOString(),
+        });
+    };
+
+    return (
+        <>
+            <button
+                data-testid="diagnostics-btn"
+                data-focusable="true"
+                data-focus-style="pill"
+                tabIndex={0}
+                onClick={run}
+                style={{
+                    padding: '14px 22px',
+                    background: 'var(--vesper-blue, #5DC8FF)',
+                    color: '#06080F',
+                    border: 'none',
+                    borderRadius: 999,
+                    fontSize: 16,
+                    fontWeight: 700,
+                    fontFamily: 'inherit',
+                    cursor: 'pointer',
+                    letterSpacing: '0.01em',
+                }}
+            >
+                Run bridge diagnostics
+            </button>
+            <p
+                style={{
+                    marginTop: 14,
+                    fontSize: 13,
+                    color: 'var(--vesper-text-3)',
+                    maxWidth: '70ch',
+                    lineHeight: 1.55,
+                }}
+            >
+                Press this if movies/shows are opening Android's "use a
+                different app" picker instead of the bundled libVLC player.
+                The report tells us which native methods your APK has
+                exposed — share a screenshot to support.
+            </p>
+
+            {report && (
+                <div
+                    data-testid="diagnostics-modal"
+                    role="dialog"
+                    aria-modal="true"
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        zIndex: 100,
+                        background: 'rgba(0,0,0,0.78)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 40,
+                    }}
+                    onClick={() => setReport(null)}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            background: '#0A0E16',
+                            border: '1px solid rgba(93,200,255,0.45)',
+                            borderRadius: 16,
+                            padding: 32,
+                            maxWidth: 'min(900px, 92vw)',
+                            maxHeight: '86vh',
+                            overflowY: 'auto',
+                            color: '#E6EAF2',
+                            fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+                            fontSize: 13,
+                            lineHeight: 1.6,
+                            boxShadow: '0 24px 60px -10px rgba(0,0,0,0.7)',
+                        }}
+                    >
+                        <h3
+                            style={{
+                                fontSize: 22,
+                                fontFamily: 'inherit',
+                                fontWeight: 700,
+                                letterSpacing: '-0.02em',
+                                marginBottom: 18,
+                                color: '#5DC8FF',
+                            }}
+                        >
+                            Bridge Diagnostics
+                        </h3>
+
+                        <DiagnosticsSummary report={report} />
+
+                        <details style={{ marginTop: 22 }}>
+                            <summary
+                                style={{
+                                    cursor: 'pointer',
+                                    color: 'rgba(230,234,242,0.65)',
+                                    marginBottom: 12,
+                                }}
+                            >
+                                Raw report (tap to expand)
+                            </summary>
+                            <pre
+                                style={{
+                                    background: '#000',
+                                    padding: 16,
+                                    borderRadius: 8,
+                                    whiteSpace: 'pre-wrap',
+                                    wordBreak: 'break-word',
+                                    fontSize: 11,
+                                    color: 'rgba(230,234,242,0.85)',
+                                }}
+                            >
+                                {JSON.stringify(report, null, 2)}
+                            </pre>
+                        </details>
+
+                        <div
+                            style={{
+                                marginTop: 24,
+                                display: 'flex',
+                                justifyContent: 'flex-end',
+                                gap: 12,
+                            }}
+                        >
+                            <button
+                                data-focusable="true"
+                                data-focus-style="pill"
+                                tabIndex={0}
+                                onClick={() => setReport(null)}
+                                style={{
+                                    padding: '10px 22px',
+                                    background: 'rgba(255,255,255,0.08)',
+                                    color: '#fff',
+                                    border: '1px solid rgba(255,255,255,0.18)',
+                                    borderRadius: 999,
+                                    fontFamily: 'inherit',
+                                    fontSize: 14,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+}
+
+/**
+ * Plain-English verdict so a non-technical user can read the report
+ * directly and tell us what to fix.
+ */
+function DiagnosticsSummary({ report }) {
+    const bridges = report?.bridges || {};
+    const present = Object.entries(bridges).filter(
+        ([_, v]) => typeof v === 'object'
+    );
+
+    let anyBridge = false;
+    let hasPlayInternal = false;
+    let hasPlayInternalRich = false;
+    let hasPlayExternal = false;
+    let hasLaunchApp = false;
+    for (const [, methods] of present) {
+        anyBridge = true;
+        if (methods.playInternal === 'function') hasPlayInternal = true;
+        if (methods.playInternalRich === 'function') hasPlayInternalRich = true;
+        if (methods.playExternal === 'function') hasPlayExternal = true;
+        if (methods.launchApp === 'function') hasLaunchApp = true;
+    }
+
+    const rows = [
+        {
+            ok: anyBridge,
+            label: 'Android wrapper detected',
+            sub: anyBridge
+                ? `Yes — ${present.map(([n]) => n).join(', ')}`
+                : 'No — running as plain browser (libVLC not available)',
+        },
+        {
+            ok: hasPlayInternal || hasPlayInternalRich,
+            label: 'libVLC fullscreen player (playInternal)',
+            sub: hasPlayInternalRich
+                ? 'playInternalRich present — full metadata supported'
+                : hasPlayInternal
+                ? 'playInternal present (legacy signature)'
+                : 'MISSING — this is why Android shows the "use different app" picker',
+        },
+        {
+            ok: hasPlayExternal,
+            label: 'External player handoff (playExternal)',
+            sub: hasPlayExternal
+                ? 'Present — fallback to VLC/MX Player works'
+                : 'Not present',
+        },
+        {
+            ok: hasLaunchApp,
+            label: 'Launcher app activation (launchApp)',
+            sub: hasLaunchApp
+                ? 'Present — OnNow Launcher can open APKs'
+                : 'Not present',
+        },
+    ];
+
+    return (
+        <div>
+            {rows.map((r, i) => (
+                <div
+                    key={i}
+                    style={{
+                        display: 'flex',
+                        gap: 14,
+                        alignItems: 'flex-start',
+                        padding: '10px 0',
+                        borderBottom:
+                            i < rows.length - 1
+                                ? '1px solid rgba(255,255,255,0.06)'
+                                : 'none',
+                    }}
+                >
+                    <span
+                        style={{
+                            flex: '0 0 22px',
+                            width: 22,
+                            height: 22,
+                            borderRadius: '50%',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            background: r.ok
+                                ? 'rgba(72,255,154,0.18)'
+                                : 'rgba(255,90,90,0.18)',
+                            color: r.ok ? '#48FF9A' : '#FF6F6F',
+                            fontWeight: 700,
+                            fontSize: 14,
+                            marginTop: 1,
+                        }}
+                    >
+                        {r.ok ? '✓' : '✕'}
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                            style={{
+                                color: '#fff',
+                                fontWeight: 700,
+                                fontFamily:
+                                    'Geist, system-ui, sans-serif',
+                                fontSize: 15,
+                                letterSpacing: '-0.01em',
+                            }}
+                        >
+                            {r.label}
+                        </div>
+                        <div
+                            style={{
+                                color: r.ok ? 'rgba(72,255,154,0.85)' : '#FFB6B6',
+                                fontSize: 12,
+                                marginTop: 2,
+                            }}
+                        >
+                            {r.sub}
+                        </div>
+                    </div>
+                </div>
+            ))}
         </div>
     );
 }
