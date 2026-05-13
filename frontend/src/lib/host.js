@@ -49,7 +49,21 @@ const Host = (() => {
     } = {}) => {
         if (!url) return false;
         // Internal libVLC player (native, every codec, in-app).
-        // Prefer the rich bridge (passes cinematic preview meta).
+        //
+        // Order of attempts on the Android wrapper:
+        //   1. playInternalRich with the FULL 13-arg signature
+        //      (startAtMs + cwId — used by the latest APK build for
+        //      Continue Watching resume).
+        //   2. playInternalRich with the LEGACY 11-arg signature
+        //      (older APKs that don't know about startAtMs).  Kotlin's
+        //      @JavascriptInterface is strict about argument count —
+        //      a 13-arg call to an 11-arg method throws, and without
+        //      this retry the call silently falls through and the
+        //      Play button does nothing.  This was the cause of
+        //      "the libVLC player's gone completely" after the JS
+        //      was updated faster than the APK.
+        //   3. playInternal — the original 3-arg signature in case
+        //      the APK is even older.
         if (isAndroid && typeof a.playInternalRich === 'function') {
             try {
                 a.playInternalRich(
@@ -69,7 +83,25 @@ const Host = (() => {
                 );
                 return true;
             } catch {
-                return false;
+                // Older APK — retry with the 11-arg legacy signature.
+                try {
+                    a.playInternalRich(
+                        url,
+                        title || '',
+                        subtitleUrl || '',
+                        poster || '',
+                        backdrop || '',
+                        synopsis || '',
+                        year || '',
+                        rating == null ? '' : String(rating),
+                        runtime || '',
+                        Array.isArray(genres) ? genres.join(' · ') : (genres || ''),
+                        type || ''
+                    );
+                    return true;
+                } catch {
+                    /* fall through to playInternal */
+                }
             }
         }
         if (isAndroid && typeof a.playInternal === 'function') {
