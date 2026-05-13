@@ -12,15 +12,39 @@
  */
 
 const Host = (() => {
-    const a = typeof window !== 'undefined' ? window.OnNowTV : null;
+    // Look for the Android wrapper's JS interface under any of the
+    // known names — different APK builds have used different
+    // identifiers over time.  We accept ANY of them so libVLC
+    // playback survives an APK rename / refactor.
+    const w = typeof window !== 'undefined' ? window : null;
+    const a =
+        (w && w.OnNowTV) ||
+        (w && w.OnNowLauncher) ||
+        (w && w.AndroidHost) ||
+        (w && w.VesperTV) ||
+        null;
     const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
-    const isAndroid = !!a && typeof a.isAndroidHost === 'function';
-    const isOnNowTV = /OnNowTV\//.test(ua);
+
+    // Consider ourselves on the Android wrapper when ANY known
+    // bridge method exists — not just `isAndroidHost`.  Older APKs
+    // shipped without `isAndroidHost` but still had playInternal,
+    // and we were incorrectly classifying them as "browser only".
+    const isAndroid =
+        !!a &&
+        (typeof a.isAndroidHost === 'function' ||
+            typeof a.playInternalRich === 'function' ||
+            typeof a.playInternal === 'function' ||
+            typeof a.playExternal === 'function' ||
+            typeof a.playVideo === 'function' ||
+            typeof a.launchApp === 'function');
+    const isOnNowTV = /OnNowTV\//.test(ua) || /OnNowLauncher\//.test(ua);
 
     let lowEnd = false;
     if (isAndroid) {
         try {
-            lowEnd = a.deviceClass() === 'low';
+            if (typeof a.deviceClass === 'function') {
+                lowEnd = a.deviceClass() === 'low';
+            }
         } catch {
             lowEnd = false;
         }
@@ -185,6 +209,45 @@ function mimeFor(url, type) {
 if (typeof document !== 'undefined') {
     if (Host.isLowEnd) document.documentElement.classList.add('vesper-low-end');
     if (Host.isAndroid) document.documentElement.classList.add('vesper-host-android');
+}
+
+// Debug aid — accessible from `chrome://inspect` against the box.
+// Tells us EXACTLY which bridge object & methods the wrapper APK
+// has exposed.  When the user reports "libVLC isn't firing", we
+// run `window.__OnNowDebug()` and immediately see whether the
+// playInternal method is missing or the wrapper is just renamed.
+if (typeof window !== 'undefined') {
+    window.__OnNowDebug = () => {
+        const sources = ['OnNowTV', 'OnNowLauncher', 'AndroidHost', 'VesperTV'];
+        const report = { ua: navigator.userAgent };
+        for (const name of sources) {
+            const obj = window[name];
+            if (obj) {
+                report[name] = {};
+                for (const k of [
+                    'isAndroidHost',
+                    'deviceClass',
+                    'playInternalRich',
+                    'playInternal',
+                    'playExternal',
+                    'playVideo',
+                    'launchApp',
+                ]) {
+                    report[name][k] = typeof obj[k];
+                }
+            } else {
+                report[name] = '(not present)';
+            }
+        }
+        report.host = {
+            isAndroid: Host.isAndroid,
+            isOnNowTV: Host.isOnNowTV,
+            isLowEnd: Host.isLowEnd,
+        };
+        // eslint-disable-next-line no-console
+        console.log('[OnNow debug]', JSON.stringify(report, null, 2));
+        return report;
+    };
 }
 
 export default Host;
